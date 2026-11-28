@@ -1,32 +1,36 @@
-/* ShopFloor Ready — visual system
-   Paper: cool mill-cert grey. Accent: machinist's layout-dye blue.
-   Safety yellow / tag red / pass green only where status demands it. */
+/* ShopFloor — enterprise visual system
+   Neutral greys, one restrained blue accent, muted status colours used only where status demands it.
+   Inter with tabular numerals; 1px borders; 6–8px radii; no decorative shadows. */
 :root{
-  --paper:#EDF0F2; --surface:#FFFFFF; --sunk:#F5F7F8; --ink:#1B2530; --ink-2:#4A5866; --ink-3:#7B8794;
-  --rule:#D9DEE3; --rule-2:#E6EAEE;
-  --dye:#2346A8; --dye-2:#3A5FC8; --dye-wash:#E6ECFA;
-  --tag-yellow:#F2C230; --warn:#8A5A00; --warn-wash:#FFF4D1;
-  --tag-red:#C8321E; --bad:#A52714; --bad-wash:#FCE9E6;
-  --pass:#1E7A4C; --pass-wash:#E2F3EA;
-  --radius-s:5px; --radius-m:9px; --radius-l:14px;
-  --shadow:0 1px 0 rgba(27,37,48,.04),0 6px 18px -10px rgba(27,37,48,.25);
-  --font:"Archivo",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --paper:#F6F7F9; --surface:#FFFFFF; --sunk:#F3F4F6; --ink:#101828; --ink-2:#475467; --ink-3:#667085;
+  --rule:#E4E7EC; --rule-2:#EEF0F3; --rule-strong:#D0D5DD;
+  --dye:#2D55A6; --dye-2:#24478C; --dye-wash:#EEF2FA;
+  --tag-yellow:#D08A12; --warn:#8A5300; --warn-wash:#FDF6E8;
+  --tag-red:#C4321F; --bad:#B42318; --bad-wash:#FDF1EF;
+  --pass:#0E7A46; --pass-wash:#EDF7F1; --pass-mark:#2E9B62;
+  --radius-s:6px; --radius-m:8px; --radius-l:8px;
+  --shadow:0 1px 2px rgba(16,24,40,.04);
+  --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#141B22; --surface:#1B242D; --sunk:#18212A; --ink:#E6ECF1; --ink-2:#AEB9C4; --ink-3:#7E8A96;
-  --rule:#2C3743; --rule-2:#25303B; --dye:#6E8FF0; --dye-2:#89A4F5; --dye-wash:#1F2C4A;
-  --warn:#F2C230; --warn-wash:#3A3018; --bad:#FF8A78; --bad-wash:#3D211D; --pass:#5FD39A; --pass-wash:#173327;
-  --shadow:0 1px 0 rgba(0,0,0,.2),0 10px 24px -12px rgba(0,0,0,.6); color-scheme:dark;}}
+  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#E7E9EC; --ink-2:#B3B9C3; --ink-3:#8C939F;
+  --rule:#272C35; --rule-2:#20242C; --rule-strong:#343A45; --dye:#86A6E6; --dye-2:#A0BAED; --dye-wash:#1B2333;
+  --tag-yellow:#D49A33; --warn:#E3AD5C; --warn-wash:#2A2213; --tag-red:#D9493B; --bad:#F08A7E; --bad-wash:#2C1816;
+  --pass:#62C392; --pass-wash:#14261C; --pass-mark:#3FA872;
+  --shadow:none; color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --paper:#141B22; --surface:#1B242D; --sunk:#18212A; --ink:#E6ECF1; --ink-2:#AEB9C4; --ink-3:#7E8A96;
-  --rule:#2C3743; --rule-2:#25303B; --dye:#6E8FF0; --dye-2:#89A4F5; --dye-wash:#1F2C4A;
-  --warn:#F2C230; --warn-wash:#3A3018; --bad:#FF8A78; --bad-wash:#3D211D; --pass:#5FD39A; --pass-wash:#173327;
-  --shadow:0 1px 0 rgba(0,0,0,.2),0 10px 24px -12px rgba(0,0,0,.6); color-scheme:dark;}
+  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#E7E9EC; --ink-2:#B3B9C3; --ink-3:#8C939F;
+  --rule:#272C35; --rule-2:#20242C; --rule-strong:#343A45; --dye:#86A6E6; --dye-2:#A0BAED; --dye-wash:#1B2333;
+  --tag-yellow:#D49A33; --warn:#E3AD5C; --warn-wash:#2A2213; --tag-red:#D9493B; --bad:#F08A7E; --bad-wash:#2C1816;
+  --pass:#62C392; --pass-wash:#14261C; --pass-mark:#3FA872;
+  --shadow:none; color-scheme:dark;}
 
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:400 14.5px/1.5 var(--font);font-variation-settings:"wdth" 100;background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+body{font:400 14px/1.5 var(--font);font-feature-settings:"cv11","ss01";background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+*{font-variation-settings:normal !important}
 a{color:var(--dye)}
 :focus-visible{outline:2px solid var(--dye);outline-offset:2px;border-radius:4px}
 code{font:500 .92em var(--font);font-variation-settings:"wdth" 80;background:var(--sunk);border:1px solid var(--rule-2);padding:0 4px;border-radius:4px}
@@ -292,3 +296,58 @@ select,input[type=text],input[type=search]{font:inherit;padding:6px 9px;border:1
   .invite{grid-template-columns:1fr}
   .tags{grid-template-columns:1fr}
 }
+
+/* ---------- enterprise refinements (every page: app, sign-in, customer portal, scanner) ---------- */
+h1{font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.2}
+h2{font-size:15px;font-weight:600;letter-spacing:-.005em;margin:28px 0 10px}
+h2 small{font-size:12.5px;color:var(--ink-3)}
+h3{font-size:13.5px;font-weight:600}
+.lede{font-size:14px;color:var(--ink-2);margin-bottom:16px}
+.num,.big,.table td.num,.table td{font-variant-numeric:tabular-nums}
+.big{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+a{color:var(--dye);text-underline-offset:2px}
+.panel{border-radius:8px;box-shadow:none;padding:16px 18px}
+.panel.flat{box-shadow:none}
+.btn{font:500 13px var(--font);border-radius:6px;padding:7px 12px;box-shadow:none;border:1px solid transparent}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn.line{color:var(--ink);border-color:var(--rule-strong);background:var(--surface)}
+.btn.line:hover{background:var(--sunk)}
+.btn.quiet{color:var(--ink-2);border-color:var(--rule-strong);background:var(--surface)}
+.btn.pass{background:var(--pass)}
+.ghost{border-radius:6px}
+.st{font-weight:500;font-size:11.5px;border-radius:4px;padding:1px 7px 1px 6px}
+.st::before{width:5px;height:5px}
+.st.crit{background:var(--bad-wash);color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 30%,transparent)}
+.tagline{border-radius:4px;font-size:11px}
+code,kbd{font-family:var(--mono)}
+.cite{border-radius:6px;border-color:var(--rule-strong)}
+.cite b{font:500 11.5px var(--mono);color:var(--dye)}
+.table th{font-weight:500;font-size:12px;color:var(--ink-3);background:var(--sunk)}
+.tablewrap,.ledger,.hero{border-radius:8px;box-shadow:none}
+.invite{border-radius:8px;border:1px solid var(--rule)}
+.hangtag{border-radius:8px;min-height:0;grid-template-columns:3px 1fr;box-shadow:none}
+.hangtag .stub{padding:0}.hangtag .stub::before{display:none}
+.hangtag .body{padding:9px 12px 10px}
+.hangtag .what{font-weight:600;font-size:13px}
+.hangtag .state{font-size:12.5px;font-weight:500}
+.sev-high{--sev:#C96A2B}
+.seg{border-radius:6px;border-color:var(--rule-strong)}
+.seg button{font:500 13px var(--font);border-right-color:var(--rule-strong)}
+.seg button.on{background:var(--ink);color:var(--surface)}
+select,input[type=text],input[type=search],input[type=password],textarea,.keybox input{border-radius:6px;border:1px solid var(--rule-strong)}
+.drawer,.palette{background:rgba(16,24,40,.32)}
+.drawer-in{box-shadow:-1px 0 0 var(--rule),-24px 0 48px -24px rgba(16,24,40,.28);padding:24px 28px}
+.palette-in{border-radius:8px;box-shadow:0 20px 48px -16px rgba(16,24,40,.32)}
+.toast{border-radius:6px;font-size:13px}
+pre.doc{font:12.5px/1.6 var(--mono);border-radius:8px}
+mark{background:#FBE3A8;color:#101828}
+.valuebar{border-radius:6px}
+.valuebar .unp{background:repeating-linear-gradient(135deg,#C96A2B 0 5px,#A9531F 5px 10px)}
+.meter{height:5px}
+#tabs a em{background:var(--dye-wash);color:var(--dye)}
+.aistate .dot.on{box-shadow:none}
+details.more>summary,details.why>summary{font-weight:500}
+.review .btn.pass{background:var(--pass);color:#fff}
+/* Dark theme: filled buttons are light, so their text goes dark (WCAG AA). */
+:root[data-theme="dark"] .btn:not(.line):not(.quiet),:root[data-theme="dark"] .review .btn.pass,:root[data-theme="dark"] .cc-btn.primary{color:#0E1014}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn:not(.line):not(.quiet),:root:not([data-theme="light"]) .review .btn.pass,:root:not([data-theme="light"]) .cc-btn.primary{color:#0E1014}}

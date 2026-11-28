@@ -6,8 +6,9 @@
 <title>ShopFloor Ready</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fewa.css">
 <script>try{const t=localStorage.getItem("sfr_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
@@ -26,11 +27,13 @@
       <a data-tab="coach" href="#coach"><i>➜</i>Coach</a>
       <a data-tab="standards" href="#standards"><i>⊕</i>Beyond ISO 9001</a>
       <a data-tab="conflicts" href="#conflicts"><i>≠</i>Contradictions</a>
+      <a data-tab="welding" href="#welding"><i>⌂</i>Welding and forming</a>
       <div class="navgroup" data-only="trade">Trade</div>
       <a data-tab="trade" href="#trade"><i>⌖</i>CUSMA content</a>
       <a data-tab="passport" href="#passport"><i>▣</i>Product passport</a>
       <a data-tab="customers" href="#customers"><i>⇄</i>Customer portal <em id="rcount"></em></a>
       <div class="navgroup">Data</div>
+      <a data-tab="crosswalk" href="#crosswalk"><i>⤧</i>Crosswalks</a>
       <a data-tab="evidence" href="#evidence"><i>▤</i>Evidence room</a>
       <a data-tab="control" href="#control"><i>⛨</i>Data control</a>
     </nav>
@@ -55,5 +58,7 @@
 </div></div>
 <div id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="dash.js"></script>
+<script src="floor.js"></script>
 </body>
 </html>

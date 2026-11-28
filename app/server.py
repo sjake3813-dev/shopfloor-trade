@@ -155,8 +155,8 @@ def logout():
 
 LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sign in · __PRODUCT__</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
-<style>.box{max-width:400px;margin:12vh auto;padding:0 16px}.box h1{font-size:28px;margin:18px 0 6px}.box input{width:100%;margin:14px 0 10px;padding:11px 12px;font-size:16px}
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
+<style>.box{max-width:400px;margin:12vh auto;padding:0 16px}.box h1{font-size:24px;font-weight:600;letter-spacing:-.01em;margin:18px 0 6px}.box input{width:100%;margin:14px 0 10px;padding:11px 12px;font-size:16px}
 .box .btn{width:100%;justify-content:center;padding:11px}.err{color:var(--bad);font-size:13.5px;min-height:18px}</style></head>
 <body><div class="box"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="var(--dye)"/><path d="M9 21h14M9 16h9M9 11h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="16" r="2" fill="var(--tag-yellow)"/></svg>
 <h1>__PRODUCT__</h1><p class="lede" style="font-size:15px">__TAGLINE__ (Example) · K-Dub Hacks 2026.</p>
@@ -394,6 +394,21 @@ def sentinel_checks():
 @app.get("/api/boms")
 def boms():
     return trade.load_boms()
+
+
+@app.get("/api/shopfloor")
+def shopfloor_view():
+    """Welding & forming: stations from the equipment list with the quality issues the records attach to each."""
+    from . import shopfloor
+    return shopfloor.floor((_cached("conflicts") or {}).get("conflicts", []))
+
+
+@app.get("/api/crosswalk")
+def crosswalk_view():
+    """One record, many systems: HS code, CUSMA, EU passport, ISO 9001, with relation, provenance and confidence."""
+    from . import crosswalk
+    return crosswalk.build(trade_inputs=_cached("trade_inputs"), iso_res=_cached("iso_readiness"),
+                           passport=_cached("passport_amb230"), catalog=_cached("catalog"), reviews=store.reviews())
 
 
 @app.get("/api/ready")
