@@ -8,9 +8,9 @@ This is the trade view. Five parts, and for each one, regional value content, Ca
 
 Take this Brennick mount. Seventy-four percent regional value content. Seventy-one percent Canadian. A gusset with unknown origin counts against Avonbrook until someone proves it.
 
-Contradictions. Avonbrook's CUSMA certificate says this part is originating. The bill of materials says otherwise. And the website promises Québec aluminium, but the mill certificate, in French, says the billet was cast in the United Arab Emirates.
+Contradictions. Avonbrook's CUSMA certificate says this part is originating. The bill of materials says otherwise.
 
-The same evidence fills the EU passport. Behind a QR code, the buyer sees only approved fields, in English or in French.
+The same evidence fills the EU passport. The draft promises Québec aluminium, but the mill certificate, in French, says the billet was cast in the United Arab Emirates. Behind a QR code, the buyer sees only approved fields, in English or in French.
 
 Brennick's buyer signs in and sees only their own parts. They ask for an origin statement. Avonbrook replies with the certificate, and publishes "under review", because the old certificate and the bill of materials disagree. Brennick's own AI agent can ask the same questions through an MCP server, under the same rules.
 
