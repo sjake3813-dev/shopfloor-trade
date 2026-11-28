@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B2530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ShopFloor Ready scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  body{background:var(--paper)}
+  .scan{max-width:560px;margin:0 auto;padding:18px 16px 60px}
+  .scan header{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .scan header b{font-size:17px;font-variation-settings:"wdth" 112}
+  .scan header span{display:block;font-size:12.5px;color:var(--ink-3)}
+  .shoot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:200px;border:2px dashed var(--rule);border-radius:var(--radius-l);background:var(--surface);cursor:pointer;text-align:center;color:var(--ink-2)}
+  .shoot:active{background:var(--dye-wash)}
+  .shoot .big{font-size:22px;font-weight:700;color:var(--ink)}
+  .preview{width:100%;max-height:340px;object-fit:contain;border-radius:var(--radius-m);background:var(--surface);border:1px solid var(--rule);margin-top:14px}
+  .row2{display:flex;gap:8px;margin-top:12px}
+  .row2 .btn{flex:1;justify-content:center;padding:12px}
+  .steps{list-style:none;padding:0;margin:16px 0}
+  .steps li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--rule-2)}
+  .steps li i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--rule-2);display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;margin-top:1px}
+  .steps li.done i{background:var(--pass);color:#fff}.steps li.now i{background:var(--dye);color:#fff}
+  .steps li.fail i{background:var(--tag-red);color:#fff}
+  .steps li small{display:block;color:var(--ink-3)}
+  input[type=text]{width:100%;margin-top:10px}
+  pre.ocr{white-space:pre-wrap;font:12.5px/1.5 var(--font);background:var(--sunk);border:1px solid var(--rule-2);border-radius:8px;padding:10px;max-height:160px;overflow:auto;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="scan">
+  <header>
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="var(--dye)"/><path d="M9 21h14M9 16h9M9 11h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="16" r="2" fill="var(--tag-yellow)"/></svg>
+    <div><b>Scan to Avonbrook</b><span>Certificates, invoices, packing slips, inspection sheets</span></div>
+  </header>
+
+  <label class="shoot" id="shoot" for="cam">
+    <span class="big">📷 Take a photo</span>
+    <span class="small">or choose a PDF or file</span>
+  </label>
+  <input id="cam" type="file" accept="image/*,application/pdf,.docx,.xlsx,.csv,.txt,.eml" capture="environment" hidden>
+  <input id="file" type="file" accept="image/*,application/pdf,.docx,.xlsx,.csv,.txt,.eml" hidden>
+  <div class="row2"><button class="btn quiet" onclick="document.getElementById('file').click()">Choose from library</button></div>
+
+  <div id="ready" hidden>
+    <img id="prev" class="preview" alt="Photo to send">
+    <p id="fname" class="small muted" style="margin-top:6px"></p>
+    <input type="text" id="note" placeholder="Note (optional), e.g. arrived with Alumarel delivery">
+    <input type="text" id="by" placeholder="Your name">
+    <div class="row2"><button class="btn quiet" onclick="reset()">Retake</button><button class="btn" id="send" onclick="send()">Send to the evidence room</button></div>
+  </div>
+
+  <ol class="steps" id="steps" hidden></ol>
+  <div id="result"></div>
+  <p class="small muted" style="margin-top:24px">Files go only into Avonbrook's own folder. Text is read on Avonbrook's server; AI triage runs only on what the data policy allows. <a href="/#inbox">Open the inbox</a></p>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let FILE = null;
+try { $("#by").value = localStorage.getItem("sfr_reviewer") || ""; } catch (e) {}
+for (const id of ["#cam", "#file"]) $(id).addEventListener("change", e => pick(e.target.files[0]));
+function pick(f) {
+  if (!f) return; FILE = f;
+  $("#ready").hidden = false; $("#shoot").hidden = true; $("#steps").hidden = true; $("#result").innerHTML = "";
+  $("#fname").textContent = `${f.name} · ${(f.size / 1024 / 1024).toFixed(1)} MB`;
+  if (f.type.startsWith("image/")) { $("#prev").src = URL.createObjectURL(f); $("#prev").hidden = false; } else $("#prev").hidden = true;
+}
+function reset() { FILE = null; $("#ready").hidden = true; $("#shoot").hidden = false; $("#cam").value = ""; $("#file").value = ""; }
+function steps(list) {
+  $("#steps").hidden = false;
+  $("#steps").innerHTML = list.map(([state, title, sub]) => `<li class="${state}"><i>${state === "done" ? "✓" : state === "fail" ? "!" : state === "now" ? "…" : ""}</i><div>${esc(title)}${sub ? `<small>${sub}</small>` : ""}</div></li>`).join("");
+}
+async function send() {
+  if (!FILE) return;
+  const by = $("#by").value.trim() || "Scanner";
+  try { localStorage.setItem("sfr_reviewer", by); } catch (e) {}
+  $("#send").disabled = true;
+  steps([["now", "Uploading"], ["", "Reading the text"], ["", "Filing in the evidence room"], ["", "Checking against open alerts"]]);
+  const fd = new FormData(); fd.append("file", FILE); fd.append("by", by); fd.append("note", $("#note").value);
+  let item;
+  try {
+    const r = await fetch("/api/scan", { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    item = await r.json();
+  } catch (e) {
+    steps([["fail", "Upload failed", esc(e.message)]]); $("#send").disabled = false; return;
+  }
+  const read = item.chars ? `${item.chars.toLocaleString()} characters read (${esc(item.method)})` : "No text found: try a sharper, flatter photo";
+  const rules = item.rule_hits.length ? item.rule_hits.map(h => `${esc(h.phrase)}: ${h.days < 0 ? "expired " + (-h.days) + " days ago" : "due in " + h.days + " days"}`).join("<br>") : "No dates out of range";
+  steps([["done", "Uploaded", esc(item.path)], [item.chars ? "done" : "fail", "Read the text", read],
+         ["done", `Filed as ${item.id}`, item.blocked ? "Withheld from AI: " + esc(item.block_reason) : "Rules re-checked: " + rules],
+         [item.blocked ? "done" : "now", "Checking against open alerts", item.blocked ? "Skipped by data policy" : "The AI is reading it. This can take a minute or two."]]);
+  $("#result").innerHTML = item.text_preview ? `<h3>What it says</h3><pre class="ocr">${esc(item.text_preview)}</pre>` : "";
+  if (item.duplicate_of) {
+    steps([["done", "Uploaded", esc(item.path)], ["done", "Read the text", read],
+           ["done", `Already on file as ${item.duplicate_of}`, "This exact file was scanned before, so it wasn't sent to the AI again."]]);
+  } else if (!item.blocked) poll(item.id, read, rules);
+  $("#send").disabled = false; $("#ready").hidden = true; $("#shoot").hidden = false;
+}
+async function poll(id, read, rules) {
+  const list = await (await fetch("/api/inbox")).json();
+  const it = list.find(x => x.id === id);
+  if (!it || it.triage_state === "running" || it.triage_state === "queued") return setTimeout(() => poll(id, read, rules), 4000);
+  const ok = it.triage_state === "done";
+  const t = it.triage || {};
+  steps([["done", "Uploaded", esc(it.path)], ["done", "Read the text", read], ["done", `Filed as ${it.id}`, "Rules re-checked: " + rules],
+         [ok ? "done" : "fail", ok ? "Checked against open alerts" : "AI check didn't finish", ok ? "" : esc(it.triage_state)]]);
+  if (!ok) return;
+  $("#result").innerHTML = `<div class="panel"><div class="small muted">${esc(t.doc_type)}${t.language ? " · " + esc(t.language) : ""}</div><h3 style="margin:4px 0">${esc(t.title)}</h3><p>${esc(t.summary_en)}</p>
+    ${t.resolves.length ? `<h3>Could clear</h3>${t.resolves.map(r => `<p class="small"><span class="st good">${Math.round(r.confidence * 100)}%</span> ${esc(r.alert)}: ${esc(r.why)}</p>`).join("")}` : ""}
+    ${t.raises.length ? `<h3>Raises</h3>${t.raises.map(r => `<p class="small"><span class="st ${r.severity === "low" ? "" : "bad"}">${esc(r.severity)}</span> ${esc(r.issue)}: ${esc(r.why)}</p>`).join("")}` : ""}
+    <p class="small"><b>Next:</b> ${esc(t.next_step)}</p>
+    <a class="btn" href="/#inbox" style="margin-top:8px">Review it in the inbox</a></div>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopFloor Ready</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("sfr_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" id="rail">
+    <div class="mark">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="var(--dye)"/><path d="M9 21h14M9 16h9M9 11h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="16" r="2" fill="var(--tag-yellow)"/></svg>
+      <div><b>ShopFloor Ready</b><span>Avonbrook Precision Works</span></div>
+    </div>
+    <nav id="tabs" aria-label="Sections">
+      <a data-tab="overview" href="#overview"><i>◎</i>Today</a>
+      <a data-tab="queue" href="#queue"><i>✓</i>Review queue <em id="qcount"></em></a>
+      <a data-tab="inbox" href="#inbox"><i>⇣</i>Inbox and scanner</a>
+      <div class="navgroup" data-only="audit">ISO 9001</div>
+      <a data-tab="iso" href="#iso"><i>§</i>Readiness</a>
+      <a data-tab="coach" href="#coach"><i>➜</i>Coach</a>
+      <a data-tab="standards" href="#standards"><i>⊕</i>Beyond ISO 9001</a>
+      <a data-tab="conflicts" href="#conflicts"><i>≠</i>Contradictions</a>
+      <div class="navgroup" data-only="trade">Trade</div>
+      <a data-tab="trade" href="#trade"><i>⌖</i>CUSMA content</a>
+      <a data-tab="passport" href="#passport"><i>▣</i>Product passport</a>
+      <a data-tab="customers" href="#customers"><i>⇄</i>Customer portal <em id="rcount"></em></a>
+      <div class="navgroup">Data</div>
+      <a data-tab="evidence" href="#evidence"><i>▤</i>Evidence room</a>
+      <a data-tab="control" href="#control"><i>⛨</i>Data control</a>
+    </nav>
+    <div class="rail-foot">
+      <div id="aistate" class="aistate"></div>
+      <button class="ghost" id="theme" aria-label="Switch light or dark">◐ Theme</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="ghost only-phone" onclick="document.body.classList.toggle('railopen')" aria-label="Menu">☰</button>
+      <button class="search" onclick="openPalette()"><span>Search documents, parts, people…</span><kbd>⌘K</kbd></button>
+      <div class="who"><span id="today"></span><label>Reviewing as <input id="reviewer" size="14"></label><span id="signout"></span></div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div id="drawer" class="drawer hidden" role="dialog" aria-modal="true"><div class="drawer-in"><button class="x" onclick="closeDrawer()" aria-label="Close">×</button><div id="drawer-body"></div></div></div>
+<div id="palette" class="palette hidden" role="dialog" aria-modal="true"><div class="palette-in">
+  <input id="pq" placeholder="Search evidence or jump to a section" autocomplete="off">
+  <div id="presults"></div>
+</div></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1B2530">
+<title>Avonbrook customer portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("sfr_theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+  body{background:var(--paper)}
+  .pt{max-width:1040px;margin:0 auto;padding:0 20px 64px}
+  .pt-top{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--rule);margin-bottom:26px;flex-wrap:wrap}
+  .pt-top .mark{display:flex;gap:10px;align-items:center;margin-right:auto}
+  .pt-top b{font-size:16px;font-variation-settings:"wdth" 112;display:block}
+  .pt-top span{font-size:12.5px;color:var(--ink-3)}
+  .pt-top .pwho{font-size:13px;color:var(--ink-2);text-align:right;line-height:1.3}
+  .preview{background:var(--warn-wash);color:var(--warn);border-radius:var(--radius-m);padding:10px 14px;font-size:13.5px;margin-bottom:18px}
+  .preview a{color:inherit;font-weight:700}
+  h1{font-size:clamp(26px,4vw,34px);font-variation-settings:"wdth" 108;margin:0 0 6px}
+  .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px;margin:8px 0 30px}
+  .part h2{margin:2px 0 4px;font-size:19px}
+  .part .ids{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin-bottom:14px}
+  .part .ids b{font-variant-numeric:tabular-nums}
+  /* The origin statement reads like the stamped box on a certificate: the one thing a buyer came for. */
+  .stamp{border:2px solid var(--rule);border-radius:var(--radius-m);padding:14px 16px;position:relative}
+  .stamp.ok{border-color:var(--pass)}.stamp.no{border-color:var(--bad)}.stamp.wait{border-color:var(--tag-yellow);border-style:dashed}
+  .stamp .say{font-size:18px;font-weight:700;font-variation-settings:"wdth" 104;margin:2px 0 8px}
+  .stamp.ok .say{color:var(--pass)}.stamp.no .say{color:var(--bad)}
+  .stamp .figs{display:flex;gap:22px;flex-wrap:wrap;margin:6px 0}
+  .stamp .figs div{font-size:12.5px;color:var(--ink-3)}
+  .stamp .figs b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .part .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+  @media (max-width:820px){.grid2{grid-template-columns:1fr}}
+  form label{display:block;font-size:12.5px;color:var(--ink-3);margin:12px 0 4px}
+  form select,form textarea{width:100%;font:15px var(--font)}
+  form textarea{min-height:96px;resize:vertical}
+  .req{padding:14px 0;border-bottom:1px solid var(--rule-2)}
+  .req:last-child{border-bottom:0}
+  .req .line1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .req .reply{background:var(--sunk);border-radius:var(--radius-s);padding:10px 12px;margin-top:8px;font-size:14px}
+  .empty{color:var(--ink-3);font-size:14px;padding:8px 0}
+  a.btn{text-decoration:none}
+</style>
+</head>
+<body>
+<div class="pt">
+  <header class="pt-top">
+    <div class="mark">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="6" fill="var(--dye)"/><path d="M9 21h14M9 16h9M9 11h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="16" r="2" fill="var(--tag-yellow)"/></svg>
+      <div><b>Avonbrook customer portal</b><span>Avonbrook Precision Works (Example) Inc., Stratford ON</span></div>
+    </div>
+    <div class="pwho" id="who"></div>
+    <a class="btn quiet sm" href="/logout">Sign out</a>
+  </header>
+  <div id="preview"></div>
+  <main id="view"><div class="skel" style="width:40%;height:30px"></div><div class="skel"></div><div class="skel" style="width:70%"></div></main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const Q = new URLSearchParams(location.search).get("c");
+const qs = Q ? `?c=${encodeURIComponent(Q)}` : "";
+const KINDS = ["Certificate of origin (CUSMA)", "Mill or material certificate", "Certificate of conformance", "Inspection report or FAI", "Product passport data", "Something else"];
+async function api(p, opts = {}) {
+  const r = await fetch(p, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (r.status === 401) { location.href = "/login?next=/portal.html"; throw new Error("Sign in first"); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  $("#toasts").appendChild(t); setTimeout(() => t.remove(), 4200);
+}
+function stamp(p) {
+  const c = p.cusma;
+  if (!c) return `<div class="stamp wait"><div class="small muted">CUSMA origin</div><div class="say">Not published yet</div>
+    <p class="small" style="margin:0">Avonbrook hasn't issued an origin statement for this part through the portal. Ask for one and it will appear here once a person at Avonbrook signs it off.</p></div>`;
+  const cls = c.statement.startsWith("Originating") ? "ok" : c.statement === "Not originating" ? "no" : "wait";
+  return `<div class="stamp ${cls}"><div class="small muted">CUSMA origin, published ${esc(c.at)} by ${esc(c.by)}</div>
+    <div class="say">${esc(c.statement)}</div>
+    ${cls === "wait" ? "" : `<div class="figs"><div><b>${c.rvc_tv}%</b>regional value, transaction value</div><div><b>${c.rvc_nc}%</b>net cost method (approx.)</div>${c.canadian_content != null ? `<div><b>${c.canadian_content}%</b>Canadian content</div>` : ""}${c.hs6 ? `<div><b>${esc(c.hs6)}</b>HS code</div>` : ""}</div>`}
+    ${c.note ? `<p class="small" style="margin:6px 0 0">${esc(c.note)}</p>` : ""}
+    ${c.unproven_inputs ? `<p class="small muted" style="margin:6px 0 0">${c.unproven_inputs} purchased input${c.unproven_inputs === 1 ? "" : "s"} still being confirmed with suppliers.</p>` : ""}</div>`;
+}
+let D;
+async function render() {
+  D = await api("/api/portal" + qs);
+  const v = D.viewer;
+  $("#who").innerHTML = `${esc(v.name)}<br><span>${esc(D.name)}</span>`;
+  if (v.role === "admin") $("#preview").innerHTML = `<div class="preview">You're signed in as Avonbrook and previewing what ${esc(D.name)} sees. <a href="/#customers">Back to the admin side</a></div>`;
+  const parts = D.parts.map(p => `<article class="panel part">
+      <div class="small muted">${esc(p.part)}</div><h2>${esc(p.name)}</h2>
+      <div class="ids"><span>Your part number <b>${esc(p.customer_pn)}</b></span>${p.drawing_rev ? `<span>Drawing rev <b>${esc(p.drawing_rev)}</b></span>` : ""}${p.volume ? `<span>Volume <b>${esc(p.volume)}</b></span>` : ""}</div>
+      ${stamp(p)}
+      <div class="acts">${p.cusma ? "" : `<button class="btn line sm" onclick='ask(${JSON.stringify(p.part)}, "Certificate of origin (CUSMA)")'>Ask for an origin statement</button>`}
+        <button class="btn quiet sm" onclick='ask(${JSON.stringify(p.part)}, "Mill or material certificate")'>Ask for documents</button>
+        ${p.passport ? `<a class="btn quiet sm" href="${esc(p.passport)}" target="_blank" rel="noopener">Product passport</a>` : ""}</div>
+    </article>`).join("");
+  const reqs = D.requests.length ? D.requests.map(r => `<div class="req">
+      <div class="line1"><b>${esc(r.kind)}</b>${r.part ? `<span class="small muted">${esc(r.part)}</span>` : ""}<span class="st ${r.status === "answered" ? "good" : "warn"}">${r.status === "answered" ? "answered" : "waiting on Avonbrook"}</span><span class="small muted" style="margin-left:auto">${esc(r.id)} · ${esc(r.at)}</span></div>
+      ${r.message ? `<p class="small" style="margin:6px 0 0;color:var(--ink-2)">${esc(r.message)}</p>` : ""}
+      ${r.status === "answered" ? `<div class="reply"><div class="small muted">${esc(r.answered_by)}, ${esc(r.answered_at)}</div>${esc(r.reply)}
+        ${r.doc_id ? `<div style="margin-top:8px"><a class="btn sm" href="/api/portal/file/${esc(r.id)}${qs}">Download ${esc(r.doc_name)}</a></div>` : ""}</div>` : ""}
+    </div>`).join("") : `<p class="empty">No requests yet. Anything you ask for shows up here with Avonbrook's answer.</p>`;
+  $("#view").innerHTML = `<h1>Your parts from Avonbrook</h1>
+    <p class="lede">Origin statements, certificates and passport data for the parts ${esc(D.name)} buys. You only see what a named person at Avonbrook has checked and released.</p>
+    <div class="parts">${parts || `<p class="empty">No parts on file for your account.</p>`}</div>
+    <div class="grid2">
+      <section class="panel"><h2 style="margin-top:0">Ask Avonbrook</h2>
+        <form id="rf" onsubmit="send(event)">
+          <label for="rpart">Part</label><select id="rpart"><option value="">Not about one part</option>${D.parts.map(p => `<option value="${esc(p.part)}">${esc(p.part)} · ${esc(p.customer_pn)}</option>`).join("")}</select>
+          <label for="rkind">What you need</label><select id="rkind">${KINDS.map(k => `<option>${esc(k)}</option>`).join("")}</select>
+          <label for="rmsg">Details</label><textarea id="rmsg" placeholder="e.g. Blanket certificate for 2027 shipments, or the mill cert for lot 26-0611"></textarea>
+          <button class="btn" style="margin-top:12px" id="rsend">Send request</button>
+        </form></section>
+      <section class="panel"><h2 style="margin-top:0">Your requests</h2>${reqs}</section>
+    </div>
+    <section class="panel" style="margin-top:18px"><h2 style="margin-top:0">Connect your AI agent</h2>
+      <p class="small" style="margin:0 0 8px">Your own AI assistant can ask Avonbrook directly: “Does BMH-IM-5120 qualify under CUSMA?”, “Show me the passport for AMB-230 in French”, “Request the mill certificate for lot 26-0611”. It sees exactly what this page shows, nothing more, and every call is logged at Avonbrook.</p>
+      <pre class="small" style="white-space:pre-wrap;word-break:break-all;background:var(--sunk);padding:10px 12px;border-radius:8px;margin:0">claude mcp add --transport http avonbrook ${esc(location.origin)}/buyer/${esc(D.customer.toLowerCase())}/mcp \\
+  --header "Authorization: Basic $(printf 'customer:YOUR_PASSWORD' | base64)"</pre>
+      <p class="small muted" style="margin:8px 0 0">Tools: my_parts, cusma_origin, product_passport (English or French), request_document, my_requests.</p></section>
+    <p class="small muted" style="margin-top:28px">Demo for K-Dub Hacks 2026. Avonbrook and Brennick are fictitious companies. Origin figures are estimates for a customs broker to confirm, not a legal ruling.</p>`;
+}
+function ask(part, kind) {
+  $("#rpart").value = part; $("#rkind").value = kind; $("#rmsg").focus();
+  $("#rf").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+}
+async function send(e) {
+  e.preventDefault();
+  $("#rsend").disabled = true;
+  try {
+    const r = await api("/api/portal/request" + qs, { method: "POST", body: JSON.stringify({ part: $("#rpart").value, kind: $("#rkind").value, message: $("#rmsg").value }) });
+    toast(`Request ${r.id} sent to Avonbrook`); await render();
+  } catch (err) { toast(err.message); $("#rsend").disabled = false; }
+}
+render().catch(e => { $("#view").innerHTML = `<div class="invite"><div><h3>The portal couldn't load</h3><p>${esc(e.message)}. Reload the page, or sign in again.</p></div></div>`; });
+</script>
+</body>
+</html>

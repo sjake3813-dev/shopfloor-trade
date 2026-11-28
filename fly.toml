@@ -1,0 +1,26 @@
+# ShopFloor Trade on Fly.io (Track A: CUSMA content, product passport, customer portal). Toronto region.
+app = "shopfloor-trade"
+primary_region = "yyz"
+
+[build]
+
+[env]
+  SFR_TRACK = "trade"
+  SFR_DATA = "/data"
+  SFR_RAW = "/data/avonbrook-raw"
+  TZ = "America/Toronto"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[mounts]]
+  source = "sfr_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

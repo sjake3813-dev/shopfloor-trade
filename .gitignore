@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+# Avonbrook's data room, AI results and decisions: event data, never redistributed
+data/
+# passwords for the live demo
+PRIVATE-NOTES.md

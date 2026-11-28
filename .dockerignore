@@ -1,0 +1,14 @@
+.venv
+.env
+.git
+__pycache__
+*.pyc
+.claude
+data/avonbrook-raw/__MACOSX
+data/avonbrook-raw/KDubHacks2026_Manufacturing_AI_Participant_FAQ.pdf
+data/avonbrook-raw/KDub_ShivaTiwari_Intro_Presentation.pdf
+data/store/access_log.jsonl
+PRIVATE-NOTES.md
+# local test scans stay local; the live site has its own inbox
+data/avonbrook-raw/00_Inbox
+data/cache/ai_triage_*
