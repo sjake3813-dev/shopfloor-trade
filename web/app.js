@@ -90,7 +90,15 @@ function closeDrawer() { $("#drawer").classList.add("hidden"); }
 $("#drawer").addEventListener("click", e => { if (e.target.id === "drawer") closeDrawer(); });
 
 // ---------- human sign-off ----------
-function reviewBox(id, ask = "The AI suggests. A person decides.") {
+// Less reading: cards show the headline; the explanation and quotes sit behind a toggle.
+function why(html, label = "Details") {
+  return html && html.replace(/<[^>]*>/g, "").trim() ? `<details class="why"><summary>${label}</summary><div class="why-in">${html}</div></details>` : "";
+}
+function moreList(items, n, render, label = "more") {
+  const head = items.slice(0, n).map(render).join(""), rest = items.slice(n);
+  return head + (rest.length ? `<details class="more"><summary>Show ${rest.length} ${label}</summary><div class="stack">${rest.map(render).join("")}</div></details>` : "");
+}
+function reviewBox(id, ask = "") {
   const h = S.reviews[id] || [], last = h[h.length - 1];
   const said = last
     ? `<span class="signed">${stw(last.decision)} <span class="muted">${esc(last.by)}, ${esc(last.at)}${last.note ? `: “${esc(last.note)}”` : ""}</span></span>`
@@ -289,7 +297,7 @@ async function queueItems() {
   (conf.result?.conflicts || []).filter(conflictInTrack).forEach(c => items.push({ id: "conflict:" + c.title.slice(0, 60), kind: "Contradiction", title: c.title, sev: c.severity, body: c.what_disagrees, ev: c.evidence }));
   if (TRACK() === "trade") iso.result = null;
   if (TRACK() === "audit") { inp.result = null; pp.result = null; }
-  (iso.result?.clauses || []).forEach(c => items.push({ id: "iso:" + c.clause, kind: "ISO clause " + c.clause, title: `${c.title}: ${words[c.status] || c.status} (${c.score}%)`, sev: c.status === "met" ? "low" : c.status === "partly" ? "medium" : "high", body: c.plain_summary, ev: c.evidence_for.slice(0, 2) }));
+  (iso.result?.clauses || []).forEach(c => items.push({ id: "iso:" + c.clause, kind: "ISO clause " + c.clause.split(" ")[0], title: `${c.title || c.clause}:${words[c.status] || c.status} (${c.score}%)`, sev: c.status === "met" ? "low" : c.status === "partly" ? "medium" : "high", body: c.plain_summary, ev: c.evidence_for.slice(0, 2) }));
   (inp.result?.finished_goods_hs || []).forEach(h => items.push({ id: "hs:" + h.part, kind: "HS code", title: `${h.part}: suggested ${h.suggested_hs6}`, sev: "medium", body: h.reasoning, ev: h.codes_seen_in_documents.slice(0, 3) }));
   (pp.result?.fields || []).forEach(f => items.push({ id: "passport:" + f.key, kind: "Passport field", title: `${f.label}: ${f.value}`, sev: f.status === "evidenced" ? "low" : f.status === "conflict" || f.status === "missing" ? "high" : "medium", body: f.note, ev: f.evidence }));
   return items;
@@ -301,12 +309,12 @@ V.queue = async () => {
   const items = await queueItems();
   const open = items.filter(i => !(S.reviews[i.id] || []).length), done = items.filter(i => (S.reviews[i.id] || []).length);
   const sev = { critical: 0, high: 1, medium: 2, low: 3 };
-  const card = i => `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${st(i.sev, i.sev)}<span class="tagline">${esc(i.kind)}</span></div>
-    <h3 style="margin:8px 0 4px;font-size:15px">${esc(i.title)}</h3><p class="small" style="margin:0;color:var(--ink-2)">${esc(i.body)}</p><div>${cites(i.ev)}</div>${reviewBox(i.id)}</div>`;
+  const card = i => `<div class="panel flat card"><div class="card-head">${st(i.sev, i.sev)}<b>${esc(i.title)}</b><span class="tagline">${esc(i.kind)}</span></div>
+    ${why(`<p>${esc(i.body)}</p><div>${cites(i.ev)}</div>`)}${reviewBox(i.id)}</div>`;
   return `<h1>Review queue</h1>
-    <p class="lede">${open.length} waiting for a person to sign off, ${done.length} decided.</p>
-    ${open.length ? `<div class="stack">${open.sort((a, b) => sev[a.sev] - sev[b.sev]).map(card).join("")}</div>` : `<div class="invite"><div><h3>Nothing waiting</h3><p>Every finding has a decision. New ones appear here as analyses run.</p></div></div>`}
-    ${done.length ? `<h2>Decided <small>${done.length}</small></h2><div class="stack">${done.map(card).join("")}</div>` : ""}`;
+    <p class="lede">${open.length} to sign off, ${done.length} decided. The AI suggests, a person decides.</p>
+    ${open.length ? `<div class="stack">${moreList(open.sort((a, b) => sev[a.sev] - sev[b.sev]), 8, card)}</div>` : `<div class="invite"><div><h3>Nothing waiting</h3><p>Every finding has a decision.</p></div></div>`}
+    ${done.length ? `<details class="more"><summary>Decided (${done.length})</summary><div class="stack">${done.map(card).join("")}</div></details>` : ""}`;
 };
 
 V.inbox = async () => {
@@ -359,32 +367,32 @@ V.iso = async () => {
   const acts = res.clauses.flatMap(c => c.actions.map(a => ({ ...a, clause: c.clause })));
   const p1 = acts.filter(a => a.priority === "P1");
   const count = s => res.clauses.filter(c => c.status === s).length;
-  return `<h1>ISO 9001:2015 readiness</h1><p class="lede">${esc(res.headline)}</p>
+  return `<h1>ISO 9001:2015 readiness</h1><p class="lede">Clauses 4 to 10, checked against Avonbrook's own records.</p>
     <div class="split">
       <div class="hero" style="grid-template-columns:1fr;padding:18px">${dial(avg)}
         <div class="legend" style="justify-content:center">${st("met", `${count("met")} met`)} ${st("partly", `${count("partly")} partly`)} ${st("missing", `${count("missing")} missing`)} ${count("exclusion_questionable") ? st("critical", `${count("exclusion_questionable")} exclusion in doubt`) : ""}</div></div>
       <div class="panel"><h3 style="margin-top:0">What blocks Stage 1</h3>
-        ${res.stage1_blockers.map(b => `<div style="padding:8px 0;border-bottom:1px solid var(--rule-2)"><b>${esc(b.blocker)}</b><div>${cites(b.evidence)}</div></div>`).join("")}
-        <div class="keybox"><button class="btn line" onclick="mockAudit()">Run a mock audit</button><button class="btn quiet" onclick="window.print()">Print readiness report</button></div>
-        <p class="small muted">${p1.length} priority-one actions, about ${p1.reduce((a, x) => a + (x.effort_days || 0), 0)} person-days of work.</p></div>
+        ${moreList(res.stage1_blockers, 3, b => `<div style="padding:8px 0;border-bottom:1px solid var(--rule-2)"><span>${esc(b.blocker)}</span>${why(cites(b.evidence), "Proof")}</div>`, "more blockers")}
+        <div class="keybox"><button class="btn line" onclick="mockAudit()">Run a mock audit</button><button class="btn quiet" onclick="window.print()">Print report</button></div>
+        <p class="small muted">${p1.length} priority-one actions, about ${p1.reduce((a, x) => a + (x.effort_days || 0), 0)} person-days.</p></div>
     </div>
-    <h2>Clause by clause <small>open a clause for evidence, gaps, auditor questions and drafts</small></h2>
+    <h2>Clause by clause <small>click one to open it</small></h2>
     <div class="ledger">${res.clauses.map(clauseRow).join("")}</div>
     ${liveHtml}
-    <h2>Gap-to-action plan <small>sorted by priority</small></h2>
+    <details class="more"><summary>Full action plan (${acts.length} actions)</summary>
     <div class="tablewrap"><table class="table"><tr><th>Priority</th><th>Action</th><th>Clause</th><th>Owner</th><th class="num">Days</th><th></th></tr>
     ${acts.sort((a, b) => a.priority.localeCompare(b.priority)).map(a => `<tr><td>${st(a.priority === "P1" ? "high" : a.priority === "P2" ? "medium" : "low", a.priority)}</td><td>${esc(a.action)}</td><td class="num">${esc(a.clause)}</td><td>${esc(a.suggested_owner)}</td><td class="num">${esc(a.effort_days)}</td>
-      <td>${a.draft_we_can_write ? `<button class="btn line sm" onclick='makeDraft(${J(a.draft_we_can_write)}, ${J(a.clause)})'>Draft it</button>` : ""}</td></tr>`).join("")}</table></div>`;
+      <td>${a.draft_we_can_write ? `<button class="btn line sm" onclick='makeDraft(${J(a.draft_we_can_write)}, ${J(a.clause)})'>Draft it</button>` : ""}</td></tr>`).join("")}</table></div></details>`;
 };
 function clauseRow(c) {
   const col = c.score >= 85 ? "var(--pass)" : c.score >= 60 ? "var(--tag-yellow)" : "var(--tag-red)";
-  return `<details class="clause"><summary><span class="cno">${esc(c.clause)}</span><span>${esc(c.title)}</span>
+  const [cno, ...rest] = String(c.clause).split(" "), ctitle = c.title || rest.join(" ");   // the AI sometimes puts the name in "clause"
+  return `<details class="clause"><summary><span class="cno">${esc(cno)}</span><span>${esc(ctitle)}</span>
       <span class="meter" title="${c.score}%"><i style="width:${c.score}%;background:${col}"></i></span><span style="text-align:right">${stw(c.status)}</span></summary>
     <div class="inside">
       <p style="font-size:15px">${esc(c.plain_summary)}</p>
-      <h3>In place</h3><div>${cites(c.evidence_for)}</div>
-      <h3>Gaps</h3>${c.gaps.length ? c.gaps.map(g => `<div style="margin:6px 0"><span>${esc(g.gap)}</span><div>${cites(g.evidence)}</div></div>`).join("") : `<p class="muted">None found.</p>`}
-      <h3>The auditor will ask</h3><ul>${c.auditor_questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+      <h3>Gaps</h3>${c.gaps.length ? `<ul>${c.gaps.map(g => `<li>${esc(g.gap)}</li>`).join("")}</ul>` : `<p class="muted">None found.</p>`}
+      ${why(`<h3>In place</h3><div>${cites(c.evidence_for)}</div><h3>Gap evidence</h3><div>${cites(c.gaps.flatMap(g => g.evidence))}</div><h3>The auditor will ask</h3><ul>${c.auditor_questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>`, "Evidence and auditor questions")}
       <h3>Do next</h3><ul>${c.actions.map(a => `<li>${st(a.priority === "P1" ? "high" : "medium", a.priority)} ${esc(a.action)} <span class="small muted">${esc(a.suggested_owner)}, about ${esc(a.effort_days)} days</span>
         ${a.draft_we_can_write ? ` <button class="btn line sm" onclick='makeDraft(${J(a.draft_we_can_write)}, ${J(c.clause)})'>Draft ${esc(a.draft_we_can_write)}</button>` : ""}</li>`).join("")}</ul>
       ${c.reuse?.length ? `<p class="small muted">The same evidence counts toward ${c.reuse.map(s => `<span class="tagline">${esc(s)}</span>`).join("")} <a href="#standards">See what carries over</a></p>` : ""}
@@ -439,7 +447,7 @@ V.coach = async () => {
       <span>${esc(t.action)}</span></label><div class="small muted" style="margin:4px 0 0 28px">${st(t.priority === "P1" ? "high" : t.priority === "P2" ? "medium" : "low", t.priority)} <a href="#iso">clause ${esc(t.clause.split(" ")[0])}</a> · about ${esc(t.effort_days)} day${t.effort_days == 1 ? "" : "s"}${t.done ? ` · done by ${esc(t.done_by)} ${esc(t.done_at)}` : ""}
       ${t.draft && !t.done ? ` <button class="btn line sm" onclick='makeDraft(${J(t.draft)}, ${J(t.clause)})'>Draft ${esc(t.draft.length > 48 ? t.draft.slice(0, 46) + "…" : t.draft)}</button>` : ""}</div></div>`;
   return `<h1>Coach</h1>
-    <p class="lede">Who does what before the audit on ${esc(c.audit_date)}. Quickest wins first.</p>
+    <p class="lede">Who does what before the audit on ${esc(c.audit_date)}.</p>
     <div class="panel" style="border-left:4px solid var(--tag-yellow)"><div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div><div class="big num">${c.total_effort}</div><div class="small muted">days of work left</div></div>
       <div><div class="big num">${c.days_left}</div><div class="small muted">days to Stage 1</div></div>
@@ -448,11 +456,11 @@ V.coach = async () => {
     <div class="seg" role="tablist" style="margin-top:18px;flex-wrap:wrap">${c.people.map(x => `<button class="${x.name === p.name ? "on" : ""}" onclick='store.set("sfr_coach", ${J(x.name)}); render()'>${esc(x.name)} <span class="muted">${x.open}</span></button>`).join("")}</div>
     <div class="panel" style="margin-top:14px">
       <div class="small muted">${esc(p.role || "Named in the action plan")}</div><h2 style="margin:4px 0">${esc(p.name)}</h2>
-      <p class="small" style="margin:0">${p.open} open, ${p.done} done · about ${p.effort_days} days of work · ${p.days_per_week} days a week to finish by the audit</p>
+      <p class="small" style="margin:0">${p.open} open · ${p.done} done · about ${p.effort_days} days of work</p>
       ${p.first.length ? `<h3 style="margin-top:16px">Start here</h3>${p.first.map(id => row(byId[id])).join("")}` : `<p>Everything on this list is done.</p>`}
-      ${groups.map(([pr, label]) => { const ts = p.tasks.filter(t => t.priority === pr && !p.first.includes(t.id)); return ts.length ? `<h3 style="margin-top:16px">${label}</h3>${ts.map(row).join("")}` : ""; }).join("")}
+      ${groups.map(([pr, label]) => { const ts = p.tasks.filter(t => t.priority === pr && !p.first.includes(t.id)); return ts.length ? `<details class="more"><summary>${label} (${ts.length})</summary>${ts.map(row).join("")}</details>` : ""; }).join("")}
     </div>
-    <p class="small muted">Rehearse audit day: <button class="btn line sm" onclick="mockAudit()">Start an audit rehearsal</button></p>`;
+    <p><button class="btn line sm" onclick="mockAudit()">Start an audit rehearsal</button></p>`;
 };
 async function taskDone(id, done) { await post("/api/coach/done", { id, done, by: REVIEWER() }); toast(done ? `Done, signed by ${REVIEWER()}` : "Reopened"); render(); }
 
@@ -467,10 +475,10 @@ V.standards = async () => {
       <p class="small" style="margin:0 0 12px">${esc(x.why)}</p>
       <div class="meter" aria-label="${x.share_pct}% of ISO 9001 clauses shared" style="height:10px;border-radius:6px;background:var(--sunk);overflow:hidden"><div style="height:100%;width:${x.share_pct}%;background:var(--dye)"></div></div>
       <div class="cols" style="grid-template-columns:1fr 1fr;margin-top:10px">
-        <div><div class="big num">${x.share_pct}%</div><div class="small muted">of the ISO 9001 clauses carry over (${x.shared_clauses.length} of ${s.iso9001_clauses})</div></div>
-        <div><div class="big num">${x.shared_readiness}%</div><div class="small muted">ready on that shared part today</div></div></div>
-      <h3 style="margin-top:14px">What it adds</h3><ul class="small" style="margin:0;padding-left:18px">${x.adds.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
-      <h3 style="margin-top:14px">Already in Avonbrook's files</h3><div>${x.on_file.map(f => `<button class="cite" onclick='openDoc(${J(f.doc_id)})'>${esc(f.path.split("/").pop())}</button>`).join("")}</div>
+        <div><div class="big num">${x.share_pct}%</div><div class="small muted">carries over (${x.shared_clauses.length} of ${s.iso9001_clauses} clauses)</div></div>
+        <div><div class="big num">${x.shared_readiness}%</div><div class="small muted">ready today</div></div></div>
+      ${why(`<h3>What it adds</h3><ul class="small" style="margin:0;padding-left:18px">${x.adds.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
+      <h3>Already in Avonbrook's files</h3><div>${x.on_file.map(f => `<button class="cite" onclick='openDoc(${J(f.doc_id)})'>${esc(f.path.split("/").pop())}</button>`).join("")}</div>`, "What it adds")}
     </div>`).join("")}</div>`;
 };
 async function makeDraft(kind, clause) {
@@ -527,21 +535,21 @@ V.trade = async () => {
         <div><div class="small muted">Regional value content, transaction value</div><div class="big num">${c.rvc_transaction_value_pct}%</div></div>
         <div><div class="small muted">Net cost method (approx.)</div><div class="big num">${c.rvc_net_cost_pct_approx}%</div></div>
         <div><div class="small muted">Canadian content</div><div class="big num">${c.canadian_content_pct}%</div></div></div>
-        <p class="small muted" style="margin-bottom:0">${esc(c.formula)} Canadian content = (work done in Stratford ${c.made_in_canada_cad.toFixed(2)} + inputs proven Canadian ${c.canadian_inputs_cad.toFixed(2)}) / price.</p></div>
+        ${why(`<p class="small muted" style="margin:0">${esc(c.formula)} Canadian content = (work done in Stratford ${c.made_in_canada_cad.toFixed(2)} + inputs proven Canadian ${c.canadian_inputs_cad.toFixed(2)}) / price.</p>`, "How it's calculated")}</div>
     </div>
-    ${hs ? `<div class="panel" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">Suggested HS ${esc(hs.suggested_hs6)}</h3>${st("to_confirm", "broker to confirm")}<span class="small muted">${Math.round(hs.confidence * 100)}% confident · also considered ${hs.alternatives.map(esc).join(", ")}</span></div>
-      <p>${esc(hs.reasoning)}</p><div>${cites(hs.codes_seen_in_documents)}</div>${reviewBox("hs:" + PART, "Confirm this classification?")}</div>` : ""}
-    ${c.customer === "Brennick" ? `<p class="small" style="margin-top:12px">Brennick sees this part in their portal. <a href="#customers">Publish an origin statement to Brennick</a> once the inputs are checked.</p>` : ""}
+    ${hs ? `<div class="panel" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">Suggested HS ${esc(hs.suggested_hs6)}</h3>${st("to_confirm", "broker to confirm")}<span class="small muted">${Math.round(hs.confidence * 100)}% confident</span></div>
+      ${why(`<p>${esc(hs.reasoning)}</p><p class="small muted">Also considered ${hs.alternatives.map(esc).join(", ")}</p><div>${cites(hs.codes_seen_in_documents)}</div>`, "Why this code")}${reviewBox("hs:" + PART, "Confirm this code?")}</div>` : ""}
+    ${c.customer === "Brennick" ? `<p class="small" style="margin-top:12px"><a href="#customers">Publish to Brennick's portal</a></p>` : ""}
     ${c.tariff_shift_flags.map(f => `<div class="hangtag sev-high" style="margin-top:10px"><div class="stub"></div><div class="body"><div class="what">Tariff-shift screen</div><div class="detail">${esc(f.why)}</div></div></div>`).join("")}
     ${inp.result ? "" : `<div style="margin-top:14px">${invite("trade_inputs", "Check every origin against the paperwork", "Right now origins come from the BOM spreadsheet alone. The trace reads invoices, mill certs, supplier certifications and carton photos for each input.", "Trace origins")}</div>`}
     <h2>Inputs <small>change an origin to see the content move</small></h2>
     <div class="tablewrap"><table class="table"><tr><th>Input</th><th>Supplier</th><th class="num">CAD</th><th>Origin used</th><th>Evidence</th><th>Your call</th></tr>
     ${c.lines.map(l => `<tr><td><b>${esc(l.pn)}</b><div class="small muted">${esc(l.desc)}</div><div class="small muted">HS ${esc(l.hs)}</div></td><td>${esc(l.supplier)}</td><td class="num">${l.ext_cad.toFixed(2)}</td>
       <td>${esc(l.origin_used)}<div>${st(l.originating ? "originating" : "non-orig", l.originating ? "originating" : "not originating")}</div><div class="small muted">${esc(l.basis)}</div></td>
-      <td style="max-width:360px">${stw(l.status)}${l.issues.map(i => `<div class="small" style="margin-top:3px">${esc(i)}</div>`).join("")}<div>${cites(l.evidence)}</div>${l.next_step ? `<div class="small" style="margin-top:4px"><b>Next:</b> ${esc(l.next_step)}</div>` : ""}</td>
+      <td style="max-width:360px">${stw(l.status)}${why(`${l.issues.map(i => `<div class="small" style="margin-top:3px">${esc(i)}</div>`).join("")}<div>${cites(l.evidence)}</div>${l.next_step ? `<div class="small" style="margin-top:4px"><b>Next:</b> ${esc(l.next_step)}</div>` : ""}`, "Proof")}</td>
       <td><select aria-label="Origin for ${esc(l.pn)}" onchange='setOrigin(${J(l.pn)}, this.value)'><option value="">Follow evidence</option>${["Canada", "USA", "Mexico", "Taiwan", "South Korea", "China", "Unknown"].map(o => `<option ${l.basis.startsWith("human") && l.origin_used === o ? "selected" : ""}>${o}</option>`).join("")}</select></td></tr>`).join("")}
     </table></div>
-    <p class="small muted">${esc(c.disclaimer)} The same input evidence feeds the product passport: prove it once, reuse it twice.</p>`;
+    <p class="small muted">${esc(c.disclaimer)}</p>`;
 };
 async function setOrigin(pn, origin) {
   if (!origin) await api(`/api/origin/${encodeURIComponent(pn)}`, { method: "DELETE" });
@@ -551,43 +559,43 @@ async function setOrigin(pn, origin) {
 
 V.passport = async () => {
   const r = await api("/api/results/passport_amb230");
-  const head = `<h1>Product passport, AMB-230</h1><p class="lede">What the EU buyer sees behind the QR code. Approved fields only.</p>`;
+  const head = `<h1>Product passport, AMB-230</h1><p class="lede">What the EU buyer sees behind the QR code.</p>`;
   if (!r.result) return head + invite("passport_amb230", "Build the passport from the evidence", "Fill every field the EU buyer asked for and check the current draft spreadsheet against its sources.", "Build passport");
   const url = location.origin + "/passport/AMB-230", f = r.result.fields;
   const n = s => f.filter(x => x.status === s).length;
   const approved = f.filter(x => (S.reviews["passport:" + x.key] || []).slice(-1)[0]?.decision === "approved").length;
   return `${head}
-    <div class="split"><div class="panel"><p style="margin-top:0">${esc(r.result.summary)}</p>
-      <div class="legend">${stw("evidenced")} ${n("evidenced")} ${stw("typical_value_only")} ${n("typical_value_only")} ${stw("conflict")} ${n("conflict")} ${stw("missing")} ${n("missing")} ${stw("to_confirm")} ${n("to_confirm")}</div>
-      <p class="small muted">${approved} of ${f.length} fields approved for publishing.</p></div>
+    <div class="split"><div class="panel">
+      <div class="legend" style="margin-top:0">${stw("evidenced")} ${n("evidenced")} ${stw("typical_value_only")} ${n("typical_value_only")} ${stw("conflict")} ${n("conflict")} ${stw("missing")} ${n("missing")} ${stw("to_confirm")} ${n("to_confirm")}</div>
+      <p class="small muted">${approved} of ${f.length} fields approved for publishing.</p>${why(`<p>${esc(r.result.summary)}</p>`, "AI summary")}</div>
       <div class="panel" style="display:flex;gap:16px;align-items:center"><img src="/api/qr?url=${encodeURIComponent(url)}" width="120" height="120" alt="QR code for the public passport" style="border-radius:8px;background:#fff;padding:4px">
         <div><b>Public page</b><div class="small"><a href="${url}" target=_blank>${esc(url)}</a></div><div class="small muted">Shows approved, public fields only.</div></div></div></div>
     <h2>Fields</h2><div class="stack">
     ${f.map(x => `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1">${esc(x.label)}</b>${stw(x.status)}<span class="tagline">${x.public ? "public" : "internal only"}</span></div>
-      <p style="margin:6px 0;font-size:15px">${esc(x.value)}</p>${x.note ? `<p class="small muted" style="margin:0">${esc(x.note)}</p>` : ""}<div>${cites(x.evidence)}</div>${reviewBox("passport:" + x.key, "Approve for the passport?")}</div>`).join("")}</div>`;
+      <p style="margin:6px 0;font-size:15px">${esc(x.value)}</p>${why(`${x.note ? `<p class="small muted" style="margin:0">${esc(x.note)}</p>` : ""}<div>${cites(x.evidence)}</div>`, "Proof")}${reviewBox("passport:" + x.key)}</div>`).join("")}</div>`;
 };
 
 function conflictCard(c) {
-  return `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${st(c.severity, c.severity)}<b style="flex:1;font-size:15px">${esc(c.title)}</b>${c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join("")}</div>
-    <p style="margin:8px 0 4px">${esc(c.what_disagrees)}</p><p class="small muted" style="margin:0 0 4px">${esc(c.why_it_matters)}</p>
-    <div>${cites(c.evidence)}</div><p class="small" style="margin:8px 0 0"><b>Next step:</b> ${esc(c.recommended_action)} <span class="muted">Decided by ${esc(c.who_should_decide)}.</span></p>
+  return `<div class="panel flat card"><div class="card-head">${st(c.severity, c.severity)}<b>${esc(c.title)}</b>${c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join("")}</div>
+    ${why(`<p style="margin:0 0 4px">${esc(c.what_disagrees)}</p><p class="small muted" style="margin:0 0 4px">${esc(c.why_it_matters)}</p>
+    <div>${cites(c.evidence)}</div><p class="small" style="margin:8px 0 0"><b>Next step:</b> ${esc(c.recommended_action)} <span class="muted">Decided by ${esc(c.who_should_decide)}.</span></p>`)}
     ${reviewBox("conflict:" + c.title.slice(0, 60))}</div>`;
 }
 V.conflicts = async () => {
   const [r, s] = await Promise.all([api("/api/results/conflicts"), api("/api/sentinel")]);
   if (r.result) r.result.conflicts = r.result.conflicts.filter(conflictInTrack);
   if (TRACK() === "trade") { s.payables = []; s.revisions = []; }
-  return `<h1>Contradictions</h1><p class="lede">Where the documents disagree, or the website promises more than the paperwork.</p>
+  return `<h1>Contradictions</h1><p class="lede">Where documents disagree with each other or with the website.</p>
     <h2>Found by rules <small>no AI</small></h2><div class="stack">
-    ${s.register_vs_source.map(x => `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${st("critical", "critical")}<b style="flex:1;font-size:15px">${esc(x.supplier)} is listed as “${esc(x.register_says)}”, but its certificate ${esc(x.source_says)}</b><span class="tagline">8.4</span><span class="tagline">passport</span></div>
-      <p class="small" style="margin:6px 0">${esc(x.detail)}</p><div>${cites([{ doc_id: x.doc_id, quote: x.quote, path: x.path, check: "verified" }])}</div>${reviewBox("rule:asl:" + x.supplier, "Found by a rule. Confirm it and act?")}</div>`).join("")}
-    ${s.payables.map(p => `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center">${st(p.severity, p.severity)}<b style="flex:1;font-size:15px">Possible duplicate payment to ${esc(p.vendor)}</b><span class="tagline">payables</span></div>
-      <table class="table" style="margin-top:8px"><tr><th>Entry</th><th>Invoice</th><th class="num">Total</th><th>Paid</th></tr>${p.entries.map(e => `<tr><td class="num">${e.entry}</td><td>${esc(e.invoice)}</td><td class="num">${e.total} ${esc(e.cur)}</td><td>${esc(e.paid)}</td></tr>`).join("")}</table>
-      ${reviewBox("rule:ap:" + p.entries.map(e => e.entry).join("-"), "Found by a rule. Ask accounting to check it?")}</div>`).join("")}
-    ${s.revisions.map(v => `<div class="panel flat"><div style="display:flex;gap:10px;align-items:center">${st("medium", "versions")}<span style="flex:1">${esc(v.note)}</span><span class="tagline">7.5</span></div>
-      <div>${v.files.map(f => `<button class="cite" onclick='openDoc(${J(f.doc_id)})'><b>${esc(f.doc_id)}</b><span>${esc(f.path.split("/").pop())}</span></button>`).join("")}</div></div>`).join("")}</div>
+    ${moreList([...s.register_vs_source.map(x => `<div class="panel flat card"><div class="card-head">${st("critical", "critical")}<b>${esc(x.supplier)}: listed “${esc(x.register_says)}”, certificate ${esc(x.source_says)}</b><span class="tagline">8.4</span></div>
+      ${why(`<p class="small" style="margin:0 0 6px">${esc(x.detail)}</p><div>${cites([{ doc_id: x.doc_id, quote: x.quote, path: x.path, check: "verified" }])}</div>`)}${reviewBox("rule:asl:" + x.supplier)}</div>`),
+    ...s.payables.map(p => `<div class="panel flat card"><div class="card-head">${st(p.severity, p.severity)}<b>Possible duplicate payment to ${esc(p.vendor)}</b><span class="tagline">payables</span></div>
+      ${why(`<table class="table"><tr><th>Entry</th><th>Invoice</th><th class="num">Total</th><th>Paid</th></tr>${p.entries.map(e => `<tr><td class="num">${e.entry}</td><td>${esc(e.invoice)}</td><td class="num">${e.total} ${esc(e.cur)}</td><td>${esc(e.paid)}</td></tr>`).join("")}</table>`)}
+      ${reviewBox("rule:ap:" + p.entries.map(e => e.entry).join("-"))}</div>`),
+    ...s.revisions.map(v => `<div class="panel flat card"><div class="card-head">${st("medium", "versions")}<b>${esc(v.note)}</b><span class="tagline">7.5</span></div>
+      ${why(`<div>${v.files.map(f => `<button class="cite" onclick='openDoc(${J(f.doc_id)})'><b>${esc(f.doc_id)}</b><span>${esc(f.path.split("/").pop())}</span></button>`).join("")}</div>`, "Files")}</div>`)], 4, h => h)}</div>
     <h2>Found by the AI <small>every quote checked</small></h2>
-    ${r.result ? `<div class="stack">${r.result.conflicts.map(conflictCard).join("")}</div>` : invite("conflicts", "Cross-read all 200 documents", "Compare invoices, certificates, drawings, emails and the website against each other, in English and French.", "Find contradictions")}`;
+    ${r.result ? `<div class="stack">${moreList(r.result.conflicts, 8, conflictCard)}</div>` : invite("conflicts", "Cross-read all 200 documents", "Compare invoices, certificates, drawings, emails and the website against each other, in English and French.", "Find contradictions")}`;
 };
 
 V.evidence = async () => {
@@ -628,16 +636,16 @@ V.control = async () => {
       <div class="panel"><div class="small muted">Human decisions</div><div class="big num">${decisions.length}</div><div class="small">Saved in <code>data/store/reviews.json</code></div></div>
     </div>
     <h2>AI provider <small>${esc(S.status?.provider === "openai" ? "OpenAI-compatible gateway" : "Anthropic")} · ${esc(S.status?.model || "")}</small></h2>
-    <div class="panel"><p class="small" style="margin:0">Replace the key here. Spur keys are set up automatically; pin a Spur key to GLM-5.3 (or Auto) so event credits apply.</p>${keyBox()}</div>
-    <h2>What left the building <small>every AI call</small></h2>
+    <div class="panel">${keyBox()}</div>
+    <details class="more"><summary>What left the building (${log.length} AI calls)</summary>
     <div class="tablewrap"><table class="table"><tr><th>When</th><th>Why</th><th>Model</th><th class="num">Files</th><th class="num">New tokens</th><th class="num">Cached</th><th class="num">Out</th></tr>
-    ${log.slice().reverse().map(x => `<tr><td class="num">${esc(x.ts)}</td><td>${esc(x.purpose.replaceAll("_", " "))}</td><td class="small">${esc(x.model)}</td><td class="num">${x.files_sent}</td><td class="num">${(x.input_tokens + x.cache_write_tokens).toLocaleString()}</td><td class="num">${x.cache_read_tokens.toLocaleString()}</td><td class="num">${x.output_tokens.toLocaleString()}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">Nothing has been sent to an AI model yet.</td></tr>`}</table></div>
-    <h2>Agents at the front door <small>MCP server: avonbrook-evidence</small></h2>
+    ${log.slice().reverse().map(x => `<tr><td class="num">${esc(x.ts)}</td><td>${esc(x.purpose.replaceAll("_", " "))}</td><td class="small">${esc(x.model)}</td><td class="num">${x.files_sent}</td><td class="num">${(x.input_tokens + x.cache_write_tokens).toLocaleString()}</td><td class="num">${x.cache_read_tokens.toLocaleString()}</td><td class="num">${x.output_tokens.toLocaleString()}</td></tr>`).join("") || `<tr><td colspan=7 class="muted">Nothing has been sent to an AI model yet.</td></tr>`}</table></div></details>
+    <details class="more"><summary>Agent calls through MCP (${acc.length})</summary>
     <div class="tablewrap"><table class="table"><tr><th>When</th><th>Tool</th><th>Asked for</th></tr>
-    ${acc.slice(-25).reverse().map(x => `<tr><td class="num">${esc(x.ts)}</td><td>${esc(x.tool.replaceAll("_", " "))}</td><td class="small">${esc(JSON.stringify(x.args))}</td></tr>`).join("") || `<tr><td colspan=3 class="muted">No agent has connected yet.</td></tr>`}</table></div>
-    <h2>Decision log</h2>
+    ${acc.slice(-25).reverse().map(x => `<tr><td class="num">${esc(x.ts)}</td><td>${esc(x.tool.replaceAll("_", " "))}</td><td class="small">${esc(JSON.stringify(x.args))}</td></tr>`).join("") || `<tr><td colspan=3 class="muted">No agent has connected yet.</td></tr>`}</table></div></details>
+    <details class="more"><summary>Decision log (${decisions.length})</summary>
     <div class="tablewrap"><table class="table"><tr><th>When</th><th>Item</th><th>Decision</th><th>By</th><th>Note</th></tr>
-    ${decisions.map(d => `<tr><td class="num">${esc(d.at)}</td><td>${esc(d.k)}</td><td>${stw(d.decision)}</td><td>${esc(d.by)}</td><td>${esc(d.note)}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">No decisions yet. They appear here as people approve or reject findings.</td></tr>`}</table></div>`;
+    ${decisions.map(d => `<tr><td class="num">${esc(d.at)}</td><td>${esc(d.k)}</td><td>${stw(d.decision)}</td><td>${esc(d.by)}</td><td>${esc(d.note)}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">No decisions yet.</td></tr>`}</table></div></details>`;
 };
 
 // Customer portal: what Brennick's buyer sees, and the requests they send.
