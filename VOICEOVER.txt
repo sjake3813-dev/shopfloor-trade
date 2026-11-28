@@ -1,17 +1,17 @@
 Hi, I'm Jacob. This is ShopFloor Trade, built solo this weekend for K-Dub Hacks, as a case study for CODITECT.
 
-Avonbrook Precision Works is a forty-five person shop in Stratford, Ontario. A U.S. customer wants CUSMA origin paperwork. An EU buyer wants a digital product passport. The proof is already in a messy folder of two hundred files, and the Québec supplier's documents are only in French.
+Avonbrook Precision Works is a forty-five person shop in Stratford, Ontario. Its biggest U.S. customer needs tariff paperwork. An EU buyer wants a digital product passport. The proof is already in a messy folder of two hundred files, and the Québec supplier's documents are only in French.
 
 ShopFloor Trade reads that folder on Avonbrook's own server. Private files never reach the AI. Rules do every calculation. The AI traces each input to its supplier and its country, every quote is checked against the source, and a person approves anything that goes out.
 
-This is the trade view. Five parts, and for each one, regional value content, Canadian content, and how many inputs still have no proof of origin.
+This is the trade view, and it starts with money. Five parts, eight hundred and nineteen thousand dollars a year. Two hundred and eighty thousand of that goes to Brennick in the U.S., right in the path of the new tariffs. And eighty-two thousand dollars a year of inputs have no proof of origin. Every part gets a ready-to-ship meter. Today, none of them is above forty.
 
-Take this Brennick mount. Seventy-four percent regional value content. Seventy-one percent Canadian. A gusset with unknown origin counts against Avonbrook until someone proves it.
+Take this Brennick mount. It scores fifteen, and the meter shows why: inputs without proof, open findings, and none of Brennick's paperwork done. Inputs with no proof of origin count eighteen thousand dollars a year against Avonbrook, most of it one gusset.
 
-Contradictions. Avonbrook's CUSMA certificate says this part is originating. The bill of materials says otherwise.
+Now tariffs. The office was told a CUSMA certificate makes the new fifty percent tariff go away. The broker's bulletin says it doesn't. What matters is the code Brennick files, and Brennick and Avonbrook use different codes. Avonbrook's Section two-thirty-two reply to Brennick counted rubber pads as steel, and ShopFloor Trade found four problems in it. If Brennick cuts its volume in half, this part alone loses seventy-one thousand dollars a year.
 
 The same evidence fills the EU passport. The draft promises Québec aluminium, but the mill certificate, in French, says the billet was cast in the United Arab Emirates. Behind a QR code, the buyer sees only approved fields, in English or in French.
 
-Brennick's buyer signs in and sees only their own parts. They ask for an origin statement. Avonbrook replies with the certificate, and publishes "under review", because the old certificate and the bill of materials disagree. Brennick's own AI agent can ask the same questions through an MCP server, under the same rules.
+Brennick's buyer signs in and sees only their own parts. They ask for an origin statement. Avonbrook replies with the certificate and publishes "under review", and the meter moves. Brennick's own AI agent can ask the same questions through an MCP server, under the same rules.
 
-Prove an input once, reuse it for CUSMA and the passport. Every finding cited, every decision signed by a person. Thank you.
+Prove an input once, reuse it for CUSMA, tariffs and the passport. Every finding cited, every decision signed by a person. Thank you.
