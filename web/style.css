@@ -129,6 +129,31 @@ button.fact:hover span,a.fact:hover span{color:var(--dye)}
 .stake.warn{border-left:4px solid var(--tag-yellow)}
 .stake.good{border-left:4px solid var(--pass)}
 a.stake:hover{border-color:var(--dye)}
+/* Ready-to-ship meter */
+.minimeter{width:72px;height:auto;display:block}
+.minimeter text{font-size:15px;font-weight:760;fill:var(--ink);font-variant-numeric:tabular-nums}
+.ready{display:grid;grid-template-columns:160px 1fr;gap:20px;align-items:center;margin-top:16px}
+.ready-dial{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ready-dial .minimeter{width:150px}
+.ready-dial>span{font-size:13px;color:var(--ink-3)}
+.rcheck+.rcheck{margin-top:10px}
+.rhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rhead>b{font-size:14px}.rhead>.small{flex:1}.rhead>.num{font-weight:740}
+.rbar{height:8px;border-radius:5px;background:var(--sunk);overflow:hidden;margin-top:4px;border:1px solid var(--rule-2)}
+.rbar>i{display:block;height:100%}
+@media (max-width:640px){.ready{grid-template-columns:1fr}}
+/* U.S. tariff panel */
+.us .codes{display:flex;gap:18px;flex-wrap:wrap}
+.us .codes>div,.us .metal>div{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.us .codes>div>b{font-size:22px;font-weight:740}
+.us .metal{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+.us .metal>div>b{font-size:22px;font-weight:740;line-height:1.1}
+.us .metal>div>span{font-size:12.5px;color:var(--ink-3)}
+.us .metal .warn>b{color:var(--warn)}
+.usq{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--rule-2)}
+.usq>span:first-child{flex:1;min-width:160px;font-weight:600;font-size:14px}
+.flagrow{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px dashed var(--rule-2);font-size:14px}
+.flagrow>span:nth-child(2){flex:1}
 .stakechip{font-size:12px;font-weight:700;color:var(--bad);border:1px solid currentColor;border-radius:4px;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.dial .needle{transition:none}}
 
@@ -175,7 +200,7 @@ details.why[open]>summary::before{content:"▾ "}
 details.why .why-in{margin-top:6px;padding:10px 12px;border-radius:var(--radius-s);background:var(--sunk);color:var(--ink-2)}
 details.why .why-in>:first-child{margin-top:0}
 /* Trade home: one row per part */
-.partrow{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule-2)}
+.partrow{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(5,minmax(0,1fr)) minmax(0,1.3fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule-2)}
 .partrow:last-child{border-bottom:0}
 .partrow .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.partrow{grid-template-columns:1fr 1fr}.partrow>:first-child{grid-column:1/-1}}

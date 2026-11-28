@@ -396,6 +396,62 @@ def boms():
     return trade.load_boms()
 
 
+@app.get("/api/ready")
+def ready():
+    """Ready-to-ship meter for every part: origin proven, open findings, customer paperwork."""
+    from . import money, readiness, ustariff
+    inp, conf = _cached("trade_inputs"), (_cached("conflicts") or {}).get("conflicts", [])
+    live, m = living(), money.facts(inp)
+    pub = store.get("published_cusma", {})
+    rv = store.reviews()
+    pp = [f for f in ((_cached("passport_amb230") or {}).get("fields") or []) if f.get("public")]
+    hag = m.get("harrowgate") or {}
+    prequal_open = any("Prequal" in a["item"] and not a.get("resolved") for a in live)
+    out = []
+    for p in m["parts"]:
+        part, cust = p["part"], p["customer"]
+        if cust == "Harrowgate":
+            paper = [{"label": f"Corrective action {hag.get('car', 'CAR')} answered", "ok": not (hag.get("days_overdue") or 0) > 0},
+                     {"label": "Contractor prequal form current", "ok": not prequal_open}]
+        elif cust == "Brennick":
+            us = ustariff.check(part, inp, conf, p["sales_cad"])
+            paper = [{"label": "Section 232 data matches the evidence", "ok": not us["flags"]},
+                     {"label": "HTS code agreed with Brennick", "ok": not us["measure"]["conflict"]},
+                     {"label": "Origin statement published to Brennick", "ok": part in pub}]
+        elif part == "AMB-230":
+            ok = sum(1 for f in pp if (rv.get("passport:" + f["key"]) or [{}])[-1].get("decision") == "approved")
+            paper = [{"label": f"Passport fields approved ({ok} of {len(pp)})", "ok": bool(pp) and ok == len(pp),
+                      "progress": ok / len(pp) if pp else 0}]
+        else:
+            paper = []
+        out.append({**readiness.score(part, trade_inputs=inp, living=live, conflicts=conf, paperwork=paper),
+                    "sales_cad": p["sales_cad"]})
+    return {"parts": out, "weights": readiness.WEIGHTS}
+
+
+@app.get("/api/us-tariff/{part}")
+def us_tariff(part: str):
+    """Which U.S. measure, Section 232 metal content, and the April reply checked against the evidence."""
+    from . import money, ustariff
+    conf = (_cached("conflicts") or {}).get("conflicts", [])
+    sales = next((p["sales_cad"] for p in money.facts(_cached("trade_inputs"))["parts"] if p["part"] == part), None)
+    return ustariff.check(part, _cached("trade_inputs"), conf, sales)
+
+
+class TariffAnswer(BaseModel):
+    question: str
+    answer: str
+    by: str = "Avonbrook"
+
+
+@app.post("/api/us-tariff/{part}")
+def us_tariff_answer(part: str, a: TariffAnswer):
+    from . import ustariff
+    if part not in ustariff.US_PARTS or a.question not in ustariff.QUESTIONS or a.answer not in ("yes", "no", "not checked"):
+        raise HTTPException(400, "Unknown part, question or answer")
+    return ustariff.record(part, a.question, a.answer, a.by)
+
+
 @app.get("/api/cusma/{part}")
 def cusma(part: str, hs: str = ""):
     inp = _cached("trade_inputs")

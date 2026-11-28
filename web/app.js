@@ -207,6 +207,27 @@ function dial(score, label = "ready") {
     <text class="unit" x="150" y="178" text-anchor="middle">${has ? "% " + esc(label) : "not measured yet"}</text></svg></div>`;
 }
 
+// ---------- ready-to-ship meter ----------
+// Same bands as the readiness dial: red under 60, yellow to 85, green above.
+const band = v => v >= 85 ? "var(--pass)" : v >= 60 ? "var(--tag-yellow)" : "var(--tag-red)";
+function miniMeter(v, label = "Ready to ship") {
+  const s = Math.max(0, Math.min(100, v)), a = Math.PI * (1 - s / 100), x = 32 + 26 * Math.cos(a), y = 32 - 26 * Math.sin(a);
+  return `<svg class="minimeter" viewBox="0 0 64 38" role="img" aria-label="${esc(label)} ${s} percent">
+    <path d="M6 32 A26 26 0 0 1 58 32" fill="none" stroke="var(--rule)" stroke-width="6" stroke-linecap="round"/>
+    ${s > 0 ? `<path d="M6 32 A26 26 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${band(s)}" stroke-width="6" stroke-linecap="round"/>` : ""}
+    <text x="32" y="33" text-anchor="middle">${s}</text></svg>`;
+}
+// One part's meter with the three checks behind it, for the CUSMA content page.
+function readyPanel(r) {
+  const row = c => `<div class="rcheck"><div class="rhead"><b>${esc(c.label)}</b><span class="small muted">${esc(c.detail)}</span><span class="num">${c.score}</span></div>
+      <div class="rbar"><i style="width:${c.score}%;background:${band(c.score)}"></i></div>
+      ${c.items?.length ? why(c.items.map(i => i.severity
+        ? `<div class="flagrow">${st(i.severity, i.severity)}<span>${esc(i.what)}</span></div>`
+        : `<div class="flagrow"><span class="ck ${i.ok ? "verified" : "not_found"}">${i.ok ? "✓" : "✗"}</span><span>${esc(i.label)}</span></div>`).join(""), c.key === "findings" ? "What's open" : "What's needed") : ""}</div>`;
+  return `<div class="panel ready"><div class="ready-dial">${miniMeter(r.score)}<span>ready to ship</span></div>
+    <div class="ready-checks">${r.checks.map(row).join("")}</div></div>`;
+}
+
 // ---------- inspection hang-tag ----------
 // A red tag is a headline and a status. The detail and the source open on click, so the board reads at a glance.
 function hangtag(a) {
@@ -272,8 +293,9 @@ const askBox = ph => `<h2>Ask the evidence</h2>
 // ShopFloor Trade home: the five parts at a glance, then what needs attention.
 async function tradeHome() {
   const parts = ["AMB-210", "AMB-220", "AMB-230", "AMB-240", "AMB-250"];
-  const [living, conf, pub, reqs, pp, ...cs] = await Promise.all([api("/api/living"), api("/api/results/conflicts"), api("/api/published"),
-    api("/api/requests"), api("/api/results/passport_amb230"), ...parts.map(p => api(`/api/cusma/${p}`))]);
+  const [living, conf, pub, reqs, pp, rd, ...cs] = await Promise.all([api("/api/living"), api("/api/results/conflicts"), api("/api/published"),
+    api("/api/requests"), api("/api/results/passport_amb230"), api("/api/ready").catch(() => ({ parts: [] })), ...parts.map(p => api(`/api/cusma/${p}`))]);
+  const ready = Object.fromEntries(rd.parts.map(r => [r.part, r]));
   const tags = living.filter(tagInTrack), crit = tags.filter(x => ["critical", "high"].includes(x.severity) && !x.resolved);
   const issues = (conf.result?.conflicts || []).filter(isTradeFinding);
   const lines = cs.flatMap(c => c.lines), proven = new Set(lines.filter(l => l.status === "proven").map(l => l.pn)).size;
@@ -297,9 +319,10 @@ async function tradeHome() {
     </div>
     <h2>Parts</h2>
     <div class="panel">
-      <div class="partrow small muted"><span>Part</span><span>Sales a year</span><span>Regional value</span><span>Canadian</span><span>Unproven inputs</span><span>Published to customer</span></div>
-      ${cs.map(c => { const p = pub.cusma[c.part], mp = byPart[c.part]; return `<a class="partrow" href="#trade" style="color:inherit;text-decoration:none" onclick='PART=${J(c.part)};store.set("sfr_part",PART)'>
+      <div class="partrow small muted"><span>Part</span><span>Ready to ship</span><span>Sales a year</span><span>Regional value</span><span>Canadian</span><span>Unproven inputs</span><span>Published to customer</span></div>
+      ${cs.map(c => { const p = pub.cusma[c.part], mp = byPart[c.part], r = ready[c.part]; return `<a class="partrow" href="#trade" style="color:inherit;text-decoration:none" onclick='PART=${J(c.part)};store.set("sfr_part",PART)'>
         <span><b>${esc(c.part)}</b> <span class="small muted">${esc(c.customer)}</span><br><span class="small">${esc(c.name)}</span></span>
+        <span title="${r ? esc(r.checks.map(k => `${k.label}: ${k.score}`).join(" · ")) : ""}">${r ? miniMeter(r.score) : "—"}</span>
         <span class="big">${mp ? cad(mp.sales_cad, true) : "—"}</span>
         <span class="big">${c.rvc_transaction_value_pct}%</span><span class="big">${c.canadian_content_pct}%</span>
         <span><span class="big" style="color:${unproven(c) ? "var(--bad)" : "var(--pass)"}">${unproven(c)}</span>${mp?.unproven_per_year_cad ? `<br><span class="small muted">${cad(mp.unproven_per_year_cad, true)}/yr</span>` : ""}</span>
@@ -547,7 +570,8 @@ function md(s) {
 
 let PART = store.get("sfr_part", "AMB-240");
 V.trade = async () => {
-  const [inp, c] = await Promise.all([api("/api/results/trade_inputs"), api(`/api/cusma/${PART}`)]);
+  const [inp, c, us, rd] = await Promise.all([api("/api/results/trade_inputs"), api(`/api/cusma/${PART}`), api(`/api/us-tariff/${PART}`).catch(() => null), api("/api/ready").catch(() => ({ parts: [] }))]);
+  const ready = rd.parts.find(r => r.part === PART);
   const hs = inp.result?.finished_goods_hs?.find(h => h.part === PART);
   const parts = ["AMB-210", "AMB-220", "AMB-230", "AMB-240", "AMB-250"];
   const orig = c.lines.filter(l => l.originating).reduce((a, l) => a + l.ext_cad, 0);
@@ -558,6 +582,7 @@ V.trade = async () => {
   return `<h1>CUSMA content</h1>
     <p class="lede">Every input traced to its proof. Unproven counts against you.</p>
     <div class="seg" role="tablist">${parts.map(p => `<button class="${p === PART ? "on" : ""}" onclick='PART=${J(p)};store.set("sfr_part",PART);render()'>${p}</button>`).join("")}</div>
+    ${ready ? readyPanel(ready) : ""}
     <div class="split" style="margin-top:16px">
       <div class="panel"><div class="small muted">${esc(c.customer)} buys ${mp ? `about ${mp.volume.toLocaleString("en-CA")} a year at ${cad(c.price_cad)}: <b>${cad(mp.sales_cad)} a year</b>` : `this at ${cad(c.price_cad)}`}</div><h2 style="margin:4px 0 10px">${esc(c.name)}</h2>
         ${mp?.unproven_per_year_cad ? `<p class="small" style="margin:0 0 10px;color:var(--bad)">${cad(mp.unproven_per_part_cad)} a part has no proof of origin: <b>${cad(mp.unproven_per_year_cad)} a year</b> counted against Avonbrook.</p>` : ""}
@@ -576,6 +601,7 @@ V.trade = async () => {
     ${c.customer === "Brennick" ? `<p class="small" style="margin-top:12px"><a href="#customers">Publish to Brennick's portal</a></p>` : ""}
     ${c.tariff_shift_flags.map(f => `<div class="hangtag sev-high" style="margin-top:10px"><div class="stub"></div><div class="body"><div class="what">Tariff-shift screen</div><div class="detail">${esc(f.why)}</div></div></div>`).join("")}
     ${inp.result ? "" : `<div style="margin-top:14px">${invite("trade_inputs", "Check every origin against the paperwork", "Right now origins come from the BOM spreadsheet alone. The trace reads invoices, mill certs, supplier certifications and carton photos for each input.", "Trace origins")}</div>`}
+    ${us?.applies ? usTariffPanel(us) : ""}
     <h2>Inputs <small>change an origin to see the content move</small></h2>
     <div class="tablewrap"><table class="table"><tr><th>Input</th><th>Supplier</th><th class="num">CAD</th><th>Origin used</th><th>Evidence</th><th>Your call</th></tr>
     ${c.lines.map(l => `<tr><td><b>${esc(l.pn)}</b><div class="small muted">${esc(l.desc)}</div><div class="small muted">HS ${esc(l.hs)}</div></td><td>${esc(l.supplier)}</td><td class="num">${l.ext_cad.toFixed(2)}</td>
@@ -585,6 +611,40 @@ V.trade = async () => {
     </table></div>
     <p class="small muted">${esc(c.disclaimer)}</p>`;
 };
+// U.S. tariffs for a part Brennick imports: which measure applies, the Section 232 metal data, and the April reply checked.
+function usTariffPanel(t) {
+  const m = t.metal, kg = v => v == null ? "—" : `${v} kg`;
+  const ask = q => `<label class="usq"><span>${esc(q.label)}</span>
+      <select onchange='setTariff(${J(t.part)}, ${J(q.key)}, this.value)' aria-label="${esc(q.label)}">${["not checked", "yes", "no"].map(o => `<option ${q.answer === o ? "selected" : ""}>${o}</option>`).join("")}</select>
+      ${q.by ? `<span class="small muted">${esc(q.by)}, ${esc(q.at)}</span>` : `<span class="small muted">ask the broker</span>`}</label>`;
+  const tick = l => l.melt_proven ? `<span class="ck verified">✓ mill cert</span>` : l.partly ? `<span class="ck partial">≈ some lots</span>` : `<span class="ck not_found">✗ none</span>`;
+  return `<h2>U.S. tariffs <small>Brennick imports ${esc(t.part)} as ${esc(t.customer_pn)}</small></h2>
+    <div class="cols us" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
+      <div class="panel"><h3 style="margin-top:0">Which tariff applies</h3>
+        <div class="codes">${t.measure.codes.map(x => `<div><span class="small muted">${esc(x.who)}</span><b class="num">${esc(x.hs)}</b>${srcChip(x.source)}</div>`).join("")}</div>
+        <p class="small" style="margin:8px 0">The importer's code decides. ${t.measure.conflict ? st("critical", "codes disagree") : ""}</p>
+        ${t.measure.questions.map(ask).join("")}
+        <p class="small" style="margin:10px 0 0;color:var(--bad)"><b>A CUSMA certificate does not remove Section 338's 50%.</b> ${srcChip(t.measure.bulletin)}${t.measure.myth ? ` <span class="muted">The office was told it does:</span> ${srcChip(t.measure.myth)}` : ""}</p>
+      </div>
+      <div class="panel"><h3 style="margin-top:0">Section 232 metal, per part</h3>
+        <div class="metal">
+          <div><b class="num">${kg(m.net_kg)}</b><span>net, drawing rev ${esc(m.drawing?.rev || "?")}</span>${srcChip(m.drawing?.source)}</div>
+          <div><b class="num">${kg(m.steel_kg)}</b><span>steel weighed</span></div>
+          <div><b class="num">${kg(m.alu_kg)}</b><span>aluminium</span></div>
+          <div class="${m.unweighed_kg > 0 ? "warn" : ""}"><b class="num">${kg(m.unweighed_kg)}</b><span>not weighed: ${m.unweighed.length} parts</span></div>
+        </div>
+        ${why(`<table class="table"><tr><th>Input</th><th class="num">kg</th><th>Melted / cast in</th><th>Proof</th></tr>${m.lines.filter(l => l.kind !== "coating").map(l => `<tr><td><b>${esc(l.pn)}</b><div class="small muted">${esc(l.kind)}</div></td><td class="num">${l.kg ?? `<span class="muted">${esc(l.qty)}</span>`}</td><td class="small">${esc(l.melt)}</td><td>${tick(l)}${cites(l.evidence.slice(0, 1))}</td></tr>`).join("")}</table>`, "Melt country by input")}
+      </div>
+    </div>
+    ${t.reply ? `<div class="panel" style="margin-top:12px"><div class="card-head"><h3 style="margin:0;flex:1">April reply to Brennick</h3>${t.flags.length ? st("critical", `${t.flags.length} to fix`) : st("approved", "matches the evidence")}${srcChip(t.reply.source)}</div>
+      <p class="small muted" style="margin:6px 0 8px">Sent: steel ${t.reply.steel_kg} kg, aluminium ${t.reply.alu_kg} kg · steel from ${esc(t.reply.steel_country)} · aluminium from ${esc(t.reply.alu_country)}</p>
+      ${t.flags.map(f => `<div class="flagrow"><span class="ck not_found">✗</span><span>${esc(f.what)}</span>${srcChip(f.source)}</div>`).join("")}</div>` : ""}
+    ${t.if_halved_cad ? `<p class="small" style="margin-top:10px">If Brennick's volume halves: <b style="color:var(--bad)">${cad(t.if_halved_cad)} a year</b> less on this part. ${srcChip(t.meg)}</p>` : ""}`;
+}
+async function setTariff(part, question, answer) {
+  await post(`/api/us-tariff/${part}`, { question, answer, by: REVIEWER() });
+  toast(`${part}: ${answer}, recorded by ${REVIEWER()}`); render();
+}
 async function setOrigin(pn, origin) {
   if (!origin) await api(`/api/origin/${encodeURIComponent(pn)}`, { method: "DELETE" });
   else await post("/api/origin", { pn, origin, by: REVIEWER(), note: "set in CUSMA content" });
