@@ -377,6 +377,13 @@ def company():
             "registrar": "Ashcombe Registrar (Example) Inc.", "today": str(iso.today())}
 
 
+@app.get("/api/money")
+def money_view():
+    """Time and money at stake, each figure with its source document."""
+    from . import money
+    return money.facts(_cached("trade_inputs"))
+
+
 @app.get("/api/sentinel")
 def sentinel_checks():
     from . import sentinel

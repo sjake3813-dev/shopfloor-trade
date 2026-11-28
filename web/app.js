@@ -98,6 +98,21 @@ function moreList(items, n, render, label = "more") {
   const head = items.slice(0, n).map(render).join(""), rest = items.slice(n);
   return head + (rest.length ? `<details class="more"><summary>Show ${rest.length} ${label}</summary><div class="stack">${rest.map(render).join("")}</div></details>` : "");
 }
+// ---------- time and money ----------
+// Figures come from /api/money, read from Avonbrook's own records; each tile links to its source file.
+const cad = (n, short) => n == null ? "—" : short && Math.abs(n) >= 10000 ? `C$${Math.round(n / 1000)}k` : "C$" + Number(n).toLocaleString("en-CA", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const srcChip = s => s ? `<button class="cite" onclick='event.stopPropagation();openDoc(${J(s.doc_id)})' title="${esc(s.path)}"><b>${esc(s.doc_id)}</b><span>source</span></button>` : "";
+const stakeTile = (big, label, src, tone = "") => `<div class="stake ${tone}"><b class="num">${big}</b><span>${label}</span>${srcChip(src)}</div>`;
+// Which customers a finding touches (by name, part number or PO prefix), and what they buy a year.
+function stakeOf(text) {
+  const t = String(text || "").toLowerCase();
+  return Object.values(S.money?.customers || {}).filter(c => c.words.some(w => t.includes(w.toLowerCase())));
+}
+const stakeSum = text => stakeOf(text).reduce((a, c) => a + c.sales_cad, 0);
+function stakeChip(text) {
+  const cs = stakeOf(text);
+  return cs.length ? `<span class="stakechip" title="${esc(cs.map(c => `${c.customer} buys ${cad(c.sales_cad)} a year`).join(" · "))}">${cad(stakeSum(text), true)}/yr</span>` : "";
+}
 function reviewBox(id, ask = "") {
   const h = S.reviews[id] || [], last = h[h.length - 1];
   const said = last
@@ -208,7 +223,8 @@ const V = {};
 
 V.overview = async () => {
   if (TRACK() === "trade") return tradeHome();
-  const [s, living, iso, conf, c] = await Promise.all([api("/api/status"), api("/api/living"), api("/api/results/iso_readiness"), api("/api/results/conflicts"), api("/api/company")]);
+  const [s, living, iso, conf, c, coach] = await Promise.all([api("/api/status"), api("/api/living"), api("/api/results/iso_readiness"), api("/api/results/conflicts"), api("/api/company"), api("/api/coach").catch(() => null)]);
+  const m = S.money || {}, hag = m.harrowgate, reg = m.registrar, was = m.consultant, dup = (m.paid_twice || [])[0];
   S.status = s;
   if (conf.result) conf.result.conflicts = conf.result.conflicts.filter(conflictInTrack);
   const clauses = iso.result?.clauses || [];
@@ -224,13 +240,20 @@ V.overview = async () => {
         <h1>${score === null ? "Avonbrook isn't measured against ISO 9001 yet." : score >= 85 ? "Avonbrook is close to audit-ready." : "Avonbrook isn't audit-ready yet."}</h1>
         <p class="lede" style="margin:0">${esc(c.audit_label)}. <button class="cite" onclick='openSource(${J(c.audit_source)})'><span>registrar quote</span></button></p>
         <div class="facts">
+          ${hag?.sales_cad ? `<button class="fact bad" onclick='openDoc(${J(hag.source.doc_id)})' title="Harrowgate supplier audit: ${esc(hag.status)}, score ${hag.score}/100"><b class="num">${cad(hag.sales_cad, true)}</b><span>a year of Harrowgate work on conditional approval</span></button>` : ""}
+          ${hag?.days_overdue > 0 ? `<button class="fact bad" onclick='openDoc(${J(hag.source.doc_id)})'><b class="num">${hag.days_overdue}</b><span>days overdue: ${esc(hag.car)}</span></button>` : ""}
           <div class="fact"><b class="num">${days}</b><span>days to Stage 1</span></div>
-          <div class="fact bad"><b class="num">${crit.length}</b><span>critical findings</span></div>
-          <div class="fact ${calOver ? "bad" : ""}"><b class="num">${calOver}</b><span>gauges out of calibration</span></div>
-          <div class="fact"><b class="num">${(conf.result?.conflicts || []).length || "—"}</b><span>documents that disagree</span></div>
+          ${coach ? `<a class="fact ${coach.total_effort > days ? "bad" : ""}" href="#coach"><b class="num">${coach.total_effort}</b><span>days of work left</span></a>` : ""}
         </div>
       </div>
     </section>
+    <h2>Time and money <small>from Avonbrook's own records</small></h2>
+    <div class="stakes">
+      ${reg ? stakeTile(cad(reg.initial_cad), `to certify, then ${cad(reg.annual_cad)} a year`, reg.source) : ""}
+      ${was ? stakeTile(`${was.readiness_pct}% → ${score ?? "—"}%`, `ready, ${was.months_ago} months after the consultant said ${esc(was.promised)}`, was.source, score - was.readiness_pct < 10 ? "bad" : "") : ""}
+      ${dup ? stakeTile(`C$${Math.round(dup.low_cad).toLocaleString("en-CA")}–${Math.round(dup.high_cad).toLocaleString("en-CA")}`, `possibly paid twice to ${esc(dup.vendor.split(" ")[0])}`, dup.source, "warn") : ""}
+      ${m.first_read?.minutes ? `<a class="stake good" href="#control"><b class="num">${m.first_read.minutes} min</b><span>for the AI to read all ${m.first_read.files} files</span></a>` : ""}
+    </div>
     ${notRun.length ? `<h2>Finish the first read <small>${notRun.length} AI analyses not run yet</small></h2>
       ${s.ai_available
         ? `<div class="invite"><div><h3>Read everything once, then ask anything</h3><p>${s.provider === "anthropic" ? "The full evidence room goes to Claude once and is cached, so each analysis after the first costs a fraction." : `Running on ${esc(s.model)}. Each analysis sends only the folders it needs, and big jobs are split into smaller calls.`} Every call shows up under Data control.</p></div>
@@ -257,9 +280,16 @@ async function tradeHome() {
   const allPn = new Set(lines.map(l => l.pn)).size, open = reqs.filter(r => r.status !== "answered").length;
   const fields = (pp.result?.fields || []).filter(f => f.public), ok = fields.filter(f => (S.reviews["passport:" + f.key] || []).slice(-1)[0]?.decision === "approved").length;
   const unproven = c => new Set(c.lines.filter(l => !l.originating && /unknown|unproven|conflicting|not_checked/.test(l.status)).map(l => l.pn)).size;
+  const m = S.money || {}, byPart = Object.fromEntries((m.parts || []).map(p => [p.part, p]));
   return `<h1>Trade-ready status</h1>
-    <p class="lede">Five parts, every input traced to its proof.</p>
-    <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <p class="lede">Five parts, ${cad(m.sales_total_cad, true)} a year in sales. Every input traced to its proof.</p>
+    <div class="stakes">
+      ${m.us_tariffs ? stakeTile(`${cad(m.us_tariffs.sales_cad, true)}<small>/yr</small>`, "Brennick sales facing U.S. tariffs", m.us_tariffs.source, "bad") : ""}
+      ${m.unproven_per_year_cad != null ? stakeTile(`${cad(m.unproven_per_year_cad, true)}<small>/yr</small>`, "of inputs with origin unproven", m.sales_source, "warn") : ""}
+      ${m.passport_order ? stakeTile(cad(m.passport_order.sales_cad), "Lindqvist & Haag order waiting on the passport", m.passport_order.source) : ""}
+      ${m.surtax?.net_cad > 0 ? stakeTile(cad(m.surtax.net_cad), `surtax refund after the ${cad(m.surtax.fee_cad)} broker fee`, m.surtax.source, "good") : ""}
+    </div>
+    <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:14px">
       <div class="panel"><div class="big num">${proven}<span class="small muted"> of ${allPn}</span></div><div class="small muted">inputs with origin proven</div></div>
       <div class="panel"><div class="big num" style="color:var(--bad)">${issues.length}</div><div class="small muted">trade contradictions</div></div>
       <div class="panel"><div class="big num">${ok}<span class="small muted"> of ${fields.length}</span></div><div class="small muted">passport fields approved</div></div>
@@ -267,11 +297,12 @@ async function tradeHome() {
     </div>
     <h2>Parts</h2>
     <div class="panel">
-      <div class="partrow small muted"><span>Part</span><span>Regional value</span><span>Canadian</span><span>Unproven inputs</span><span>Published to customer</span></div>
-      ${cs.map(c => { const p = pub.cusma[c.part]; return `<a class="partrow" href="#trade" style="color:inherit;text-decoration:none" onclick='PART=${J(c.part)};store.set("sfr_part",PART)'>
+      <div class="partrow small muted"><span>Part</span><span>Sales a year</span><span>Regional value</span><span>Canadian</span><span>Unproven inputs</span><span>Published to customer</span></div>
+      ${cs.map(c => { const p = pub.cusma[c.part], mp = byPart[c.part]; return `<a class="partrow" href="#trade" style="color:inherit;text-decoration:none" onclick='PART=${J(c.part)};store.set("sfr_part",PART)'>
         <span><b>${esc(c.part)}</b> <span class="small muted">${esc(c.customer)}</span><br><span class="small">${esc(c.name)}</span></span>
+        <span class="big">${mp ? cad(mp.sales_cad, true) : "—"}</span>
         <span class="big">${c.rvc_transaction_value_pct}%</span><span class="big">${c.canadian_content_pct}%</span>
-        <span class="big" style="color:${unproven(c) ? "var(--bad)" : "var(--pass)"}">${unproven(c)}</span>
+        <span><span class="big" style="color:${unproven(c) ? "var(--bad)" : "var(--pass)"}">${unproven(c)}</span>${mp?.unproven_per_year_cad ? `<br><span class="small muted">${cad(mp.unproven_per_year_cad, true)}/yr</span>` : ""}</span>
         <span>${p ? st(p.statement.startsWith("Originating") ? "approved" : p.statement === "Not originating" ? "rejected" : "due", p.statement) : `<span class="small muted">not yet</span>`}</span></a>`; }).join("")}
     </div>
     <h2>Red tags <small>supplier certificates and origin</small></h2>
@@ -309,11 +340,12 @@ V.queue = async () => {
   const items = await queueItems();
   const open = items.filter(i => !(S.reviews[i.id] || []).length), done = items.filter(i => (S.reviews[i.id] || []).length);
   const sev = { critical: 0, high: 1, medium: 2, low: 3 };
-  const card = i => `<div class="panel flat card"><div class="card-head">${st(i.sev, i.sev)}<b>${esc(i.title)}</b><span class="tagline">${esc(i.kind)}</span></div>
+  const card = i => `<div class="panel flat card"><div class="card-head">${st(i.sev, i.sev)}<b>${esc(i.title)}</b>${stakeChip(i.title + " " + i.body)}<span class="tagline">${esc(i.kind)}</span></div>
     ${why(`<p>${esc(i.body)}</p><div>${cites(i.ev)}</div>`)}${reviewBox(i.id)}</div>`;
+  const rank = (a, b) => sev[a.sev] - sev[b.sev] || stakeSum(b.title + " " + b.body) - stakeSum(a.title + " " + a.body);
   return `<h1>Review queue</h1>
-    <p class="lede">${open.length} to sign off, ${done.length} decided. The AI suggests, a person decides.</p>
-    ${open.length ? `<div class="stack">${moreList(open.sort((a, b) => sev[a.sev] - sev[b.sev]), 8, card)}</div>` : `<div class="invite"><div><h3>Nothing waiting</h3><p>Every finding has a decision.</p></div></div>`}
+    <p class="lede">${open.length} to sign off, ${done.length} decided. Most urgent and most money first.</p>
+    ${open.length ? `<div class="stack">${moreList(open.sort(rank), 8, card)}</div>` : `<div class="invite"><div><h3>Nothing waiting</h3><p>Every finding has a decision.</p></div></div>`}
     ${done.length ? `<details class="more"><summary>Decided (${done.length})</summary><div class="stack">${done.map(card).join("")}</div></details>` : ""}`;
 };
 
@@ -522,11 +554,13 @@ V.trade = async () => {
   const unp = c.lines.filter(l => !l.originating && ["unproven", "unknown", "conflicting", "not_checked"].includes(l.status) && /unknown|unproven/i.test(l.origin_used + l.status)).reduce((a, l) => a + l.ext_cad, 0);
   const non = c.vnm_cad - unp, conv = c.price_cad - c.material_cad;
   const pct = v => (100 * v / c.price_cad).toFixed(1);
+  const mp = (S.money?.parts || []).find(p => p.part === PART);
   return `<h1>CUSMA content</h1>
     <p class="lede">Every input traced to its proof. Unproven counts against you.</p>
     <div class="seg" role="tablist">${parts.map(p => `<button class="${p === PART ? "on" : ""}" onclick='PART=${J(p)};store.set("sfr_part",PART);render()'>${p}</button>`).join("")}</div>
     <div class="split" style="margin-top:16px">
-      <div class="panel"><div class="small muted">${esc(c.customer)} buys this at ${c.price_cad} CAD</div><h2 style="margin:4px 0 10px">${esc(c.name)}</h2>
+      <div class="panel"><div class="small muted">${esc(c.customer)} buys ${mp ? `about ${mp.volume.toLocaleString("en-CA")} a year at ${cad(c.price_cad)}: <b>${cad(mp.sales_cad)} a year</b>` : `this at ${cad(c.price_cad)}`}</div><h2 style="margin:4px 0 10px">${esc(c.name)}</h2>
+        ${mp?.unproven_per_year_cad ? `<p class="small" style="margin:0 0 10px;color:var(--bad)">${cad(mp.unproven_per_part_cad)} a part has no proof of origin: <b>${cad(mp.unproven_per_year_cad)} a year</b> counted against Avonbrook.</p>` : ""}
         <div class="valuebar" aria-label="Where the price goes">
           <span class="conv" style="width:${pct(conv)}%" title="Labour, overhead and margin">${pct(conv) > 14 ? "made at Avonbrook" : ""}</span><span class="orig" style="width:${pct(orig)}%" title="Proven North American inputs">${pct(orig) > 14 ? "N.A. inputs" : ""}</span><span class="non" style="width:${pct(non)}%" title="Non-CUSMA inputs">${pct(non) > 14 ? "non-CUSMA" : ""}</span><span class="unp" style="width:${pct(unp)}%" title="Origin unproven">${pct(unp) > 14 ? "unproven" : ""}</span></div>
         <div class="legend"><span><i style="background:var(--dye)"></i>Made at Avonbrook ${conv.toFixed(2)}</span><span><i style="background:var(--pass)"></i>Proven North American ${orig.toFixed(2)}</span><span><i style="background:var(--tag-red)"></i>Non-CUSMA ${non.toFixed(2)}</span><span><i style="background:#E0703A"></i>Origin unproven ${unp.toFixed(2)}</span></div>
@@ -576,7 +610,7 @@ V.passport = async () => {
 };
 
 function conflictCard(c) {
-  return `<div class="panel flat card"><div class="card-head">${st(c.severity, c.severity)}<b>${esc(c.title)}</b>${c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join("")}</div>
+  return `<div class="panel flat card"><div class="card-head">${st(c.severity, c.severity)}<b>${esc(c.title)}</b>${stakeChip(c.title + " " + c.what_disagrees)}${c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join("")}</div>
     ${why(`<p style="margin:0 0 4px">${esc(c.what_disagrees)}</p><p class="small muted" style="margin:0 0 4px">${esc(c.why_it_matters)}</p>
     <div>${cites(c.evidence)}</div><p class="small" style="margin:8px 0 0"><b>Next step:</b> ${esc(c.recommended_action)} <span class="muted">Decided by ${esc(c.who_should_decide)}.</span></p>`)}
     ${reviewBox("conflict:" + c.title.slice(0, 60))}</div>`;
@@ -751,7 +785,7 @@ async function render() {
     await paintShell();
     if (!tabInTrack(TAB)) { TAB = "overview"; history.replaceState(null, "", "#overview"); }
     document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === TAB));
-    S.reviews = await api("/api/reviews");
+    [S.reviews, S.money] = await Promise.all([api("/api/reviews"), api("/api/money").catch(() => null)]);
     view.innerHTML = await V[TAB]();
     queueCount(); requestCount();
   } catch (e) { view.innerHTML = `<div class="invite"><div><h3>This page couldn't load</h3><p>${esc(e.message)}. Check the server is running, then reload.</p></div></div>`; console.error(e); }

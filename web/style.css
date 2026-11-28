@@ -116,6 +116,20 @@ h3{font-size:14px;font-weight:650;margin:16px 0 6px}
 .hero .fact b{display:block;font-size:26px;font-weight:740;font-variation-settings:"wdth" 108;line-height:1.1}
 .hero .fact span{font-size:13px;color:var(--ink-3)}
 .hero .fact.bad b{color:var(--bad)}
+button.fact,a.fact{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:none}
+button.fact:hover span,a.fact:hover span{color:var(--dye)}
+/* Time and money tiles: one big figure, a few words, the source file */
+.stakes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.stake{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:14px 16px;border:1px solid var(--rule);border-radius:var(--radius-m);background:var(--surface);color:inherit;text-decoration:none}
+.stake>b{font-size:26px;font-weight:740;line-height:1.1;font-variation-settings:"wdth" 108;font-variant-numeric:tabular-nums}
+.stake>b small{font-size:14px;font-weight:600;color:var(--ink-3)}
+.stake>span{font-size:13px;color:var(--ink-2);line-height:1.35}
+.stake .cite{margin-top:auto}
+.stake.bad{border-left:4px solid var(--bad)}.stake.bad>b{color:var(--bad)}
+.stake.warn{border-left:4px solid var(--tag-yellow)}
+.stake.good{border-left:4px solid var(--pass)}
+a.stake:hover{border-color:var(--dye)}
+.stakechip{font-size:12px;font-weight:700;color:var(--bad);border:1px solid currentColor;border-radius:4px;padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){.dial .needle{transition:none}}
 
 /* ---------- inspection hang-tags (alerts) ---------- */
@@ -161,7 +175,7 @@ details.why[open]>summary::before{content:"▾ "}
 details.why .why-in{margin-top:6px;padding:10px 12px;border-radius:var(--radius-s);background:var(--sunk);color:var(--ink-2)}
 details.why .why-in>:first-child{margin-top:0}
 /* Trade home: one row per part */
-.partrow{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.3fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule-2)}
+.partrow{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule-2)}
 .partrow:last-child{border-bottom:0}
 .partrow .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:760px){.partrow{grid-template-columns:1fr 1fr}.partrow>:first-child{grid-column:1/-1}}
