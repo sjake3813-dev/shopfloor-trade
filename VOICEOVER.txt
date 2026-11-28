@@ -1,0 +1,17 @@
+Hi, I'm Jacob. This is ShopFloor Trade, built solo this weekend for K-Dub Hacks, as a case study for CODITECT.
+
+Avonbrook Precision Works is a forty-five person shop in Stratford, Ontario. A U.S. customer wants CUSMA origin paperwork. An EU buyer wants a digital product passport. The proof is already in a messy folder of two hundred files, and the Québec supplier's documents are only in French.
+
+ShopFloor Trade reads that folder on Avonbrook's own server. Private files never reach the AI. Rules do every calculation. The AI traces each input to its supplier and its country, every quote is checked against the source, and a person approves anything that goes out.
+
+This is the trade view. Five parts, and for each one, regional value content, Canadian content, and how many inputs still have no proof of origin.
+
+Take this Brennick mount. Seventy-four percent regional value content. Seventy-one percent Canadian. A gusset with unknown origin counts against Avonbrook until someone proves it.
+
+Contradictions. Avonbrook's CUSMA certificate says this part is originating. The bill of materials says otherwise. And the website promises Québec aluminium, but the mill certificate, in French, says the billet was cast in the United Arab Emirates.
+
+The same evidence fills the EU passport. Behind a QR code, the buyer sees only approved fields, in English or in French.
+
+Brennick's buyer signs in and sees only their own parts. They ask for an origin statement. Avonbrook replies with the certificate, and publishes "under review", because the old certificate and the bill of materials disagree. Brennick's own AI agent can ask the same questions through an MCP server, under the same rules.
+
+Prove an input once, reuse it for CUSMA and the passport. Every finding cited, every decision signed by a person. Thank you.
