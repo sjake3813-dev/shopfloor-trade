@@ -27,7 +27,7 @@ function rgauge(value, { max = 100, warn, good, bad, dir = "up", unit = "", size
   let marks = "";
   if (!sm) {
     for (let i = 0; i <= 4; i++) { const a = a0 + sweep * i / 4, [x0, y0] = pt(a, r + 8), [x1, y1] = pt(a, r + 12); marks += `<line class="g-tick" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>`; }
-    for (const t of [warn, dir === "up" ? good : bad].filter(x => x != null)) {
+    for (const t of [warn, dir === "up" ? good : bad].filter(x => x != null && x < max)) {
       const a = a0 + sweep * Math.min(1, t / max), [x0, y0] = pt(a, r - sw / 2 - 3), [x1, y1] = pt(a, r + sw / 2 + 3);
       marks += `<line class="g-notch" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"><title>Threshold ${t}</title></line>`;
     }
@@ -42,13 +42,13 @@ function rgauge(value, { max = 100, warn, good, bad, dir = "up", unit = "", size
     ${sm ? "" : `<text class="g-unit" x="${cx}" y="${cy + 32}" text-anchor="middle">${esc(unit)}</text>`}</svg>`;
 }
 // The app's readiness dial and the part meters, redrawn as precision gauges (same arguments as before).
-function dial(score, label = "ready") { return `<div class="dial">${rgauge(score, { max: 100, warn: 60, good: 85, unit: "% " + label, label: "ISO 9001 readiness" })}</div>`; }
+function dial(score, label = "ready") { return `<div class="dial">${rgauge(score, { max: 100, warn: 60, good: 85, unit: "out of 100", label: "ISO 9001 readiness" })}</div>`; }
 function miniMeter(v, label = "Ready to ship") { return rgauge(v, { max: 100, warn: 60, good: 85, size: "sm", label }); }
 // One overview instrument: gauge, then label, what it measures and a plain explanation.
 function ccPanel({ value, max, warn, good, bad, dir, label, unit, desc, expl, href }) {
   const body = `${rgauge(value, { max, warn, good, bad, dir, unit, label })}
     <figcaption><div class="cc-label">${esc(label)}</div><div class="cc-unit">${esc(desc)}</div><p class="cc-expl">${expl}</p></figcaption>`;
-  return href ? `<a class="cc-panel" href="${href}" aria-label="${esc(label)}: ${value ?? "not measured"} percent. Open details"><figure>${body}</figure></a>`
+  return href ? `<a class="cc-panel" href="${href}" aria-label="${esc(label)}: ${value ?? "not measured"} ${esc(unit.replace(/^%/, "percent"))}. Open details"><figure>${body}</figure></a>`
               : `<figure class="cc-panel">${body}</figure>`;
 }
 
@@ -73,8 +73,8 @@ V.overview = async () => {
   const withheld = docs.filter(d => d.blocked).length;
   const m = S.money || {}, hag = m.harrowgate, reg = m.registrar, was = m.consultant, dup = (m.paid_twice || [])[0];
   const top = coach?.people?.[0], i14 = stds?.standards?.[0];
-  // Time pressure: open days of work against days to the audit (both from the coach); over 100% the date slips.
-  const work = coach?.total_effort, pressure = coach && days > 0 ? Math.round(100 * work / days) : null;
+  // Days left to Stage 1, drawn against the days of open work in the coach plan: the arc is full when time covers the work.
+  const work = coach?.total_effort != null ? Math.round(coach.total_effort) : null, short = work != null ? work - days : null;
   // Financial exposure: Harrowgate's yearly sales on conditional approval, as a share of all sales (costing sheet).
   const expPct = hag?.sales_cad && m.sales_total_cad ? Math.round(100 * hag.sales_cad / m.sales_total_cad) : null;
   const expLevel = expPct == null ? "" : expPct >= 50 ? "High" : expPct >= 20 ? "Elevated" : "Low";
@@ -94,30 +94,36 @@ V.overview = async () => {
           <p class="cc-sub">${esc(c.audit_label)}${c.registrar ? ` · ${esc(c.registrar)}` : ""}</p>
         </div>
         ${expPct != null ? `<button class="cc-risk" onclick='openDoc(${J(hag.source.doc_id)})' aria-label="Financial risk ${expLevel}: ${expPct} percent of annual sales on conditional approval. Open the Harrowgate audit report">
-          <span class="cc-risk-k"><span class="cc-risk-dot" aria-hidden="true"></span>Financial risk · ${expLevel}</span>
-          <span class="cc-risk-v">${expPct}%<small> of annual sales exposed</small></span>
+          <span class="cc-risk-k"><span class="cc-risk-dot" aria-hidden="true"></span>Money at risk · ${expLevel}</span>
+          <span class="cc-risk-v">${expPct}%<small> of yearly sales</small></span>
           <span class="cc-risk-bar" aria-hidden="true"><i style="width:${expPct}%"></i></span>
-          <span class="cc-risk-s">${cad(hag.sales_cad)} of ${cad(m.sales_total_cad)} · Harrowgate ${esc((hag.status || "").toLowerCase())}</span>
+          <span class="cc-risk-s">Harrowgate buys ${cad(hag.sales_cad, true)} of the ${cad(m.sales_total_cad, true)} a year, and has only approved Avonbrook on conditions</span>
         </button>` : ""}
       </div>
 
       <div class="cc-gauges">
-        ${ccPanel({ value: score, max: 100, warn: 60, good: 85, dir: "up", label: "Audit readiness", unit: "% evidenced", desc: "ISO 9001 clauses 4–10", href: "#iso",
-          expl: `${clauses.length} clauses scored from Avonbrook's records: ${count("met")} met, ${count("partly")} partly, ${count("missing")} missing. Higher is better.` })}
-        ${ccPanel({ value: pressure, max: 150, warn: 80, bad: 100, dir: "down", label: "Time pressure", unit: "% workload", desc: "Open work against time to Stage 1", href: "#coach",
-          expl: pressure == null ? "Builds from the coach plan once clauses are assessed." : `${work} days of open work against ${days} days to Stage 1. Above 100%, the audit date slips unless work moves.` })}
+        ${ccPanel({ value: score, max: 100, warn: 60, good: 85, dir: "up", label: "Audit readiness", unit: "out of 100", desc: "How much of ISO 9001 Avonbrook can prove today", href: "#iso",
+          expl: `Of ${clauses.length} requirements: ${count("met")} fully proven, ${count("partly")} partly, ${count("missing")} with no proof at all. 85 or more is ready.` })}
+        ${ccPanel({ value: Math.max(0, days), max: Math.max(days, work ?? days, 1), warn: work != null ? Math.round(work * .9) : null, good: work ?? 0, dir: "up",
+          label: "Days to Stage 1", unit: "days left", desc: `Audit on ${fmtDate(c.audit_target)}`, href: "#coach",
+          expl: work == null ? "Open work is counted from the coach plan once clauses are assessed."
+            : short > 0 ? `${work} days of work still open. That's ${short} days more than the time left.`
+            : `${work} days of work still open, with ${-short} days to spare.` })}
       </div>
 
       <div class="cc-kpis">
-        <button class="cc-kpi" onclick='openSource(${J(c.audit_source)})' aria-label="Days until audit: ${days}. Open the registrar quote">
+        ${work != null ? `<a class="cc-kpi${short > 0 ? " warn" : ""}" href="#coach" aria-label="Open work: ${work} days. Open the coach plan">
+          <span class="cc-kpi-k">Work still open</span><span class="cc-kpi-v">${work}<small> days</small></span>
+          <span class="cc-kpi-s">${short > 0 ? `${short} days more than the time left` : `${-short} days to spare`}</span></a>`
+        : `<button class="cc-kpi" onclick='openSource(${J(c.audit_source)})' aria-label="Days until audit: ${days}. Open the registrar quote">
           <span class="cc-kpi-k">Days until audit</span><span class="cc-kpi-v">${days}<small> days</small></span>
-          <span class="cc-kpi-s">Stage 1 · ${esc(fmtDate(c.audit_target))}</span></button>
+          <span class="cc-kpi-s">Stage 1 · ${esc(fmtDate(c.audit_target))}</span></button>`}
         ${hag?.car ? `<button class="cc-kpi bad" onclick='openDoc(${J(hag.source.doc_id)})' aria-label="Overdue corrective action ${esc(hag.car)}: ${hag.days_overdue} days overdue. Open the audit report">
-          <span class="cc-kpi-k">Overdue corrective action</span><span class="cc-kpi-v">${Math.max(0, hag.days_overdue)}<small> days overdue</small></span>
-          <span class="cc-kpi-s">${esc(hag.car)} · due ${esc(fmtDate(hag.car_due))}</span></button>` : ""}
+          <span class="cc-kpi-k">Late fix owed to Harrowgate</span><span class="cc-kpi-v">${Math.max(0, hag.days_overdue)}<small> days late</small></span>
+          <span class="cc-kpi-s">Corrective action ${esc(hag.car)}, due ${esc(fmtDate(hag.car_due))}</span></button>` : ""}
         ${hag?.sales_cad ? `<button class="cc-kpi warn" onclick='openDoc(${J((hag.po_source || hag.source).doc_id)})' aria-label="Annual financial exposure ${cad(hag.sales_cad)}. Open the Harrowgate blanket order">
-          <span class="cc-kpi-k">Annual financial exposure</span><span class="cc-kpi-v">${cad(hag.sales_cad, true)}<small> a year</small></span>
-          <span class="cc-kpi-s">Harrowgate sales on ${esc((hag.status || "").toLowerCase())}</span></button>` : ""}
+          <span class="cc-kpi-k">Sales at risk</span><span class="cc-kpi-v">${cad(hag.sales_cad, true)}<small> a year</small></span>
+          <span class="cc-kpi-s">What Harrowgate buys while its approval is conditional</span></button>` : ""}
       </div>
 
       ${hag?.car ? `<div class="cc-priority" role="region" aria-labelledby="cc-pri">
@@ -126,7 +132,7 @@ V.overview = async () => {
         <dl class="cc-meta">
           ${carAct?.suggested_owner ? `<div><dt>Owner</dt><dd>${esc(carAct.suggested_owner)}</dd></div>` : ""}
           <div><dt>Due</dt><dd>${esc(fmtDate(hag.car_due))} · <span class="cc-red">${hag.days_overdue} days overdue</span></dd></div>
-          <div><dt>Customer status</dt><dd>Harrowgate: ${esc(hag.status || "")}${hag.score ? `, ${hag.score}/100` : ""}</dd></div>
+          <div><dt>Customer status</dt><dd>Harrowgate: ${esc(hag.status || "")}${hag.score ? ` (scored Avonbrook ${hag.score} out of 100)` : ""}</dd></div>
           ${carAct?.effort_days ? `<div><dt>Effort</dt><dd>About ${esc(carAct.effort_days)} days</dd></div>` : ""}
         </dl>
         <div class="cc-actions">
@@ -144,24 +150,24 @@ V.overview = async () => {
     <h2>Time and money <small>from Avonbrook's own records</small></h2>
     <div class="stakes">
       ${reg ? stakeTile(cad(reg.initial_cad), `to certify, then ${cad(reg.annual_cad)} a year`, reg.source) : ""}
-      ${was ? stakeTile(`${was.readiness_pct}% → ${score ?? "—"}%`, `ready, ${was.months_ago} months after the consultant said ${esc(was.promised)}`, was.source, score - was.readiness_pct < 10 ? "bad" : "") : ""}
+      ${was ? stakeTile(`${score ?? "—"}<small> out of 100</small>`, `ready today. ${was.months_ago} months ago it was ${was.readiness_pct}, and a consultant promised ready in ${esc(was.promised)}.`, was.source, score - was.readiness_pct < 10 ? "bad" : "") : ""}
       ${dup ? stakeTile(`C$${Math.round(dup.low_cad).toLocaleString("en-CA")}–${Math.round(dup.high_cad).toLocaleString("en-CA")}`, `possibly paid twice to ${esc(dup.vendor.split(" ")[0])}`, dup.source, "warn") : ""}
       ${m.first_read?.minutes ? `<a class="stake good" href="#control"><b class="num">${m.first_read.minutes} min</b><span>for the AI to read all ${m.first_read.files} files</span></a>` : ""}
     </div>
 
     <h2>Capabilities <small>live status · select to open</small></h2>
     <div class="features">
-      ${feat({ href: "#iso", ico: "§", c: "c-yellow", brief: true, title: "Readiness map", val: `${score ?? "—"}<small>% ready</small>`, cap: `Clauses 4 to 10: ${count("met")} met, ${count("partly")} partly, ${count("missing")} missing`,
+      ${feat({ href: "#iso", ico: "§", c: "c-yellow", brief: true, title: "Readiness map", val: `${score ?? "—"}<small> out of 100</small>`, cap: `${count("met")} proven, ${count("partly")} partly, ${count("missing")} missing`,
         extra: stackbar([{ n: count("met"), col: "var(--pass)", label: "met" }, { n: count("partly"), col: "var(--tag-yellow)", label: "partly" }, { n: count("missing") + count("exclusion_questionable"), col: "var(--red)", label: "missing" }]) })}
-      ${feat({ href: "#iso", ico: "➜", c: "c-cream", brief: true, title: "Gap to action", val: `${p1.length}<small> priority-one actions</small>`, cap: `About ${p1.reduce((a, x) => a + (x.effort_days || 0), 0)} person-days, with drafts to review` })}
-      ${feat({ href: "#coach", ico: "☺", c: "c-sky", brief: true, title: "A coach", val: top ? `${top.days_per_week}<small> days a week</small>` : "—", cap: top ? `${esc(top.name)} carries the most. Plain-language next steps for everyone.` : "Builds each person's plan" })}
-      ${feat({ href: "#overview", onclick: scrollToId("redtags"), ico: "!", c: "c-pink", brief: true, title: "Living evidence", val: `${open.length}<small> red tags today</small>`, cap: `${crit.length} critical: overdue gauges, lapsed tickets, expired certificates` })}
-      ${feat({ onclick: "mockAudit()", ico: "?", c: "c-cream", brief: true, title: "Mock auditor", val: `${qs}<small> questions ready</small>`, cap: "Asks what a real auditor would ask, then checks your answer against the records" })}
-      ${feat({ href: "#standards", ico: "⊕", c: "c-yellow", brief: true, title: "Reuse it", val: i14 ? `${i14.share_pct}%` : "—", cap: i14 ? `of the work carries over to ${esc(i14.standard)}, plus 45001, IATF 16949, AS9100` : "ISO 14001, 45001, IATF 16949, AS9100" })}
-      ${feat({ href: "#conflicts", ico: "≠", c: "c-pink", title: "Contradictions", val: `${confl.length}`, cap: "places the website, records and certificates disagree" })}
-      ${feat({ href: "#crosswalk", ico: "⤧", c: "c-sky", title: "Crosswalks", val: cw ? `${cw.summary.reused}<small> files</small>` : "—", cap: "prove two or more things at once: ISO, CUSMA, passport" })}
-      ${feat({ href: "#queue", ico: "✓", c: "c-teal", title: "A person decides", val: `${waiting}`, cap: "findings waiting for sign-off. The AI never approves itself." })}
-      ${feat({ href: "#control", ico: "⛨", c: "c-cream", title: "Your data stays yours", val: `${log.length}<small> AI calls</small>`, cap: `all logged · ${withheld} private file${withheld === 1 ? "" : "s"} never sent` })}
+      ${feat({ href: "#iso", ico: "➜", c: "c-cream", brief: true, title: "Urgent tasks", val: `${p1.length}`, cap: `about ${Math.round(p1.reduce((a, x) => a + (x.effort_days || 0), 0))} days of work, drafts ready` })}
+      ${feat({ href: "#coach", ico: "☺", c: "c-sky", brief: true, title: "Workload", val: top ? `${top.days_per_week}<small> days a week</small>` : "—", cap: top ? `${esc(top.name.split(",")[0])} would need to spend on this` : "Builds each person's plan" })}
+      ${feat({ href: "#overview", onclick: scrollToId("redtags"), ico: "!", c: "c-pink", brief: true, title: "Problems found today", val: `${open.length}`, cap: `${crit.length} serious: overdue, expired or missing records` })}
+      ${feat({ onclick: "mockAudit()", ico: "?", c: "c-cream", brief: true, title: "Mock auditor", val: `${qs}<small> questions ready</small>`, cap: "Practise with a mock auditor" })}
+      ${feat({ href: "#standards", ico: "⊕", c: "c-yellow", brief: true, title: "Reuse it", val: i14 ? `${i14.share_pct}%` : "—", cap: i14 ? `of this work also counts for ${esc(i14.standard)}` : "ISO 14001, 45001, IATF 16949, AS9100" })}
+      ${feat({ href: "#conflicts", ico: "≠", c: "c-pink", title: "Files that disagree", val: `${confl.length}`, cap: "places your records contradict" })}
+      ${feat({ href: "#crosswalk", ico: "⤧", c: "c-sky", title: "Prove it once", val: cw ? `${cw.summary.reused}<small> files</small>` : "—", cap: "each used for more than one standard" })}
+      ${feat({ href: "#queue", ico: "✓", c: "c-teal", title: "Waiting for you", val: `${waiting}`, cap: "findings to approve or reject" })}
+      ${feat({ href: "#control", ico: "⛨", c: "c-cream", title: "Your data stays yours", val: `${log.length}<small> AI calls</small>`, cap: `logged · ${withheld} private file${withheld === 1 ? "" : "s"} kept back` })}
     </div>
 
     <h2 id="redtags">Red tags <small>checked today by rules, no AI</small></h2>
@@ -172,6 +178,36 @@ V.overview = async () => {
 };
 
 // ---------------- Track A: ShopFloor Trade ----------------
+// One part in plain words: can it ship, what is in the way, what the two percentages mean, and the next step.
+// Same numbers as the CUSMA page (readiness checks, the content calculation, the costing sheet); only the wording is new.
+const shipVerdict = v => v == null ? ["none", "Not checked yet"] : v >= 85 ? ["good", "Ready to ship"] : v >= 60 ? ["warn", "Almost ready to ship"] : ["bad", "Not ready to ship"];
+function partCard(c, r, mp, pub, onclick) {
+  const [lv, verdict] = shipVerdict(r?.score);
+  const ck = k => r?.checks.find(x => x.key === k);
+  const n = c.lines.length, ok = c.lines.filter(l => l.status === "proven").length, half = c.lines.filter(l => l.status === "supported_needs_check").length;
+  const probs = ck("findings")?.items || [], serious = probs.filter(i => i.severity === "critical").length;
+  const forms = ck("paperwork")?.items || [], done = forms.filter(i => i.ok).length;
+  const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  const rows = [
+    [ok === n, `${ok} of ${n} materials have proof of where they were made${half ? ` (${half} more nearly there)` : ""}`],
+    [!probs.length, probs.length ? `${plural(probs.length, "quality problem")} still open${serious ? `, ${serious} serious` : ""}` : "No open quality problems"],
+    [done === forms.length, forms.length ? `${done} of ${plural(forms.length, "customer form")} done` : "No customer forms waiting"]];
+  const next = c.lines.find(l => !l.originating && l.next_step)?.next_step;
+  const sent = pub ? `Sent to ${esc(c.customer)}: “${esc(pub.statement)}”` : `Nothing sent to ${esc(c.customer)} yet`;
+  return `<a class="pc ${lv}" href="#trade" onclick="${onclick}" aria-label="${esc(c.part)}: ${verdict}, ${r?.score ?? "no"} out of 100. Open the part">
+    <div class="pc-h"><b>${esc(c.part)}</b> <span>${esc(c.name)}</span>
+      <div>${esc(c.customer)} buys ${mp ? `${cad(mp.sales_cad, true)} a year` : "this part"}</div></div>
+    <div class="pc-v"><strong>${verdict}</strong><span>${r ? `${r.score} out of 100` : ""}</span></div>
+    ${r ? `<div class="pc-bar" aria-hidden="true"><i style="width:${r.score}%"></i></div>` : ""}
+    <ul class="pc-checks">${rows.map(([good, t]) => `<li class="${good ? "ok" : ""}">${t}</li>`).join("")}</ul>
+    <div class="pc-nums">
+      <div><b>${c.rvc_transaction_value_pct}%</b><span>of the ${cad(c.price_cad)} price is North American</span></div>
+      <div><b>${c.canadian_content_pct}%</b><span>of the price is made in Canada</span></div></div>
+    ${mp?.unproven_per_year_cad ? `<p class="pc-risk">${cad(mp.unproven_per_year_cad, true)} a year of materials can't be proven, so they count against Avonbrook.</p>` : ""}
+    ${next ? `<p class="pc-next"><b>Next step:</b> ${esc(next)}</p>` : ""}
+    <p class="pc-sent">${sent}</p></a>`;
+}
+
 async function tradeDash() {
   const parts = ["AMB-210", "AMB-220", "AMB-230", "AMB-240", "AMB-250"];
   const [living, conf, pub, reqs, pp, rd, cw, acc, docs, inp, us, log, ...cs] = await Promise.all([
@@ -186,53 +222,48 @@ async function tradeDash() {
   const fields = (pp.result?.fields || []).filter(f => f.public), ok = fields.filter(f => (S.reviews["passport:" + f.key] || []).slice(-1)[0]?.decision === "approved").length;
   const hs = inp.result?.finished_goods_hs || [], hsOk = hs.filter(h => (S.reviews["hs:" + String(h.part).split(" ")[0]] || []).slice(-1)[0]?.decision === "approved").length;
   const fr = docs.filter(d => d.catalog?.language === "fr").length, openReq = reqs.filter(r => r.status !== "answered").length;
-  const unproven = c => new Set(c.lines.filter(l => !l.originating && /unknown|unproven|conflicting|not_checked/.test(l.status)).map(l => l.pn)).size;
   const goPart = p => `PART='${esc(p)}';store.set('sfr_part',PART)`;   // used inside double-quoted onclick attributes
+  const nReady = parts.filter(p => (ready[p]?.score ?? 0) >= 85).length;
+  const headline = nReady === parts.length ? "All five parts are ready to ship" : nReady ? `${nReady} of ${parts.length} parts are ready to ship` : `None of the ${parts.length} parts is ready to ship yet`;
   return `
     <section class="cc tr-head" aria-labelledby="tr-title">
       <div class="cc-top">
         <div class="cc-head">
-          <p class="cc-eyebrow">CUSMA · U.S. tariffs · EU passport · Trade overview</p>
-          <h1 id="tr-title" class="cc-title">Trade readiness</h1>
-          <p class="cc-sub">Every input traced to its proof. One set of evidence serves CUSMA, U.S. tariffs and the passport, and a person approves what goes out.</p>
+          <p class="cc-eyebrow">Trade overview</p>
+          <h1 id="tr-title" class="cc-title">${headline}</h1>
+          <p class="cc-sub">To cross the border without duty, Avonbrook has to prove where each part's materials were made. Each card says what's missing.</p>
         </div>
-        <div class="tr-total"><span class="cc-kpi-k">Annual sales, five parts</span><span class="cc-kpi-v">${cad(m.sales_total_cad, true)}<small> a year</small></span><span class="cc-kpi-s">Price × annual volume, 2026 costing sheet</span></div>
+        <div class="tr-total"><span class="cc-kpi-k">Sales from these five parts</span><span class="cc-kpi-v">${cad(m.sales_total_cad, true)}<small> a year</small></span><span class="cc-kpi-s">Price × yearly volume, 2026 costing sheet</span></div>
       </div>
-      <div class="dh-meters" role="list" aria-label="Ready to ship, by part">${parts.map(p => { const r = ready[p]; return `<a role="listitem" class="dh-meter" href="#trade" onclick="${goPart(p)}" title="Ready to ship${r ? ": " + esc(r.checks.map(k => `${k.label} ${k.score}`).join(" · ")) : ""}">${r ? miniMeter(r.score, `${p} ready to ship`) : ""}<span class="dh-m-t"><b>${p}</b><span>${esc(byPart[p]?.customer || "")}</span></span></a>`; }).join("")}</div>
     </section>
+
+    <h2>Your parts <small>select a card to see every material and its proof</small></h2>
+    <p class="pcs-note">The score out of 100 combines three things: proof of where materials were made, open quality problems, and customer forms.
+      The North American share is what CUSMA uses to decide if a part crosses the border duty-free.</p>
+    <div class="pcs">${cs.map(c => partCard(c, ready[c.part], byPart[c.part], pub.cusma[c.part], goPart(c.part))).join("")}</div>
 
     <h2>Time and money <small>from Avonbrook's own records</small></h2>
     <div class="stakes">
-      ${m.us_tariffs ? stakeTile(`${cad(m.us_tariffs.sales_cad, true)}<small>/yr</small>`, "Brennick sales facing U.S. tariffs", m.us_tariffs.source, "bad") : ""}
-      ${m.unproven_per_year_cad != null ? stakeTile(`${cad(m.unproven_per_year_cad, true)}<small>/yr</small>`, "of inputs with origin unproven", m.sales_source, "warn") : ""}
-      ${m.passport_order ? stakeTile(cad(m.passport_order.sales_cad), "Lindqvist & Haag order waiting on the passport", m.passport_order.source) : ""}
-      ${m.surtax?.net_cad > 0 ? stakeTile(cad(m.surtax.net_cad), `surtax refund after the ${cad(m.surtax.fee_cad)} broker fee`, m.surtax.source, "good") : ""}
+      ${m.us_tariffs ? stakeTile(`${cad(m.us_tariffs.sales_cad, true)}<small> a year</small>`, "of sales to Brennick could pay U.S. tariffs", m.us_tariffs.source, "bad") : ""}
+      ${m.unproven_per_year_cad != null ? stakeTile(`${cad(m.unproven_per_year_cad, true)}<small> a year</small>`, "of materials with no proof of where they were made", m.sales_source, "warn") : ""}
+      ${m.passport_order ? stakeTile(cad(m.passport_order.sales_cad), "order from Lindqvist & Haag on hold until the product passport is done", m.passport_order.source) : ""}
+      ${m.surtax?.net_cad > 0 ? stakeTile(cad(m.surtax.net_cad), `tax Avonbrook can claim back, after paying the broker ${cad(m.surtax.fee_cad)}`, m.surtax.source, "good") : ""}
     </div>
 
     <h2>Capabilities <small>live status · select to open</small></h2>
     <div class="features">
-      ${feat({ href: "#trade", ico: "⌖", c: "c-sky", brief: true, title: "CUSMA content tracker", val: `${proven}<small> of ${allPn} inputs</small>`, cap: "origin proven by documents. Unproven counts against you." })}
-      ${feat({ href: "#trade", ico: "#", c: "c-cream", brief: true, title: "HS codes", val: `${hs.length}<small> suggested</small>`, cap: `${hsOk} confirmed by a person. A guess is never shown as final.` })}
-      ${feat({ href: "#passport", ico: "▣", c: "c-yellow", brief: true, title: "Digital Product Passport", val: `${ok}<small> of ${fields.length} fields</small>`, cap: "approved behind the QR code, each linked to its source file" })}
-      ${feat({ href: "#crosswalk", ico: "⤧", c: "c-pink", brief: true, title: "Both: prove it once", val: cw ? `${cw.summary.reused}<small> files</small>` : "—", cap: "feed two or more systems: CUSMA, passport, ISO 9001" })}
-      ${feat({ href: "#customers", ico: "⇄", c: "c-sky", brief: true, title: "A buyer's AI can ask", val: `${acc.length}<small> agent calls</small>`, cap: "through the MCP front door, under the same rules as people" })}
-      ${feat({ href: "#conflicts", ico: "≠", c: "c-pink", brief: true, title: "Where they disagree", val: `${issues.length}`, cap: "website, invoices and certificates that contradict each other" })}
-      ${feat({ href: "#passport", ico: "FR", c: "c-cream", brief: true, title: "English and French", val: `${fr}<small> French files</small>`, cap: "read in the original; the passport publishes in both" })}
-      ${feat({ href: "#trade", onclick: goPart("AMB-240"), ico: "$", c: "c-red", title: "U.S. tariffs", val: us ? `${us.flags.length}<small> to fix</small>` : "—", cap: "in the Section 232 reply to Brennick. CUSMA doesn't remove Section 338." })}
-      ${feat({ href: "#customers", ico: "✉", c: "c-teal", title: "Customer portal", val: `${openReq}<small> open</small>`, cap: "requests from Brennick. They only see what you publish." })}
-      ${feat({ href: "#control", ico: "⛨", c: "c-cream", title: "Your data stays yours", val: `${log.length}<small> AI calls</small>`, cap: "all logged, private files never sent, a person approves" })}
+      ${feat({ href: "#trade", ico: "⌖", c: "c-sky", brief: true, title: "Proof of where it's made", val: `${proven}<small> of ${allPn}</small>`, cap: "materials have the paperwork" })}
+      ${feat({ href: "#trade", ico: "#", c: "c-cream", brief: true, title: "Customs codes", val: `${hsOk}<small> of ${hs.length}</small>`, cap: "codes checked by a person" })}
+      ${feat({ href: "#passport", ico: "▣", c: "c-yellow", brief: true, title: "EU product passport", val: `${ok}<small> of ${fields.length}</small>`, cap: "facts approved for the QR code" })}
+      ${feat({ href: "#crosswalk", ico: "⤧", c: "c-pink", brief: true, title: "Prove it once", val: cw ? `${cw.summary.reused}<small> files</small>` : "—", cap: "each used for more than one rule" })}
+      ${feat({ href: "#customers", ico: "⇄", c: "c-sky", brief: true, title: "Customer AI questions", val: `${acc.length}`, cap: "answered, same rules as people" })}
+      ${feat({ href: "#conflicts", ico: "≠", c: "c-pink", brief: true, title: "Files that disagree", val: `${issues.length}`, cap: "places your records contradict" })}
+      ${feat({ href: "#passport", ico: "FR", c: "c-cream", brief: true, title: "French files", val: `${fr}`, cap: "read as written; passport in both" })}
+      ${feat({ href: "#trade", onclick: goPart("AMB-240"), ico: "$", c: "c-red", title: "U.S. tariff reply", val: us ? `${us.flags.length}<small> problems</small>` : "—", cap: "to fix before Brennick sees it" })}
+      ${feat({ href: "#customers", ico: "✉", c: "c-teal", title: "Customer requests", val: `${openReq}<small> open</small>`, cap: "from Brennick" })}
+      ${feat({ href: "#control", ico: "⛨", c: "c-cream", title: "Your data stays yours", val: `${log.length}<small> AI calls</small>`, cap: "all logged, private files kept back" })}
     </div>
 
-    <h2>Parts <small>ready to ship, sales and content</small></h2>
-    <div class="panel">
-      <div class="partrow small muted"><span>Part</span><span>Ready to ship</span><span>Sales a year</span><span>Regional value</span><span>Canadian</span><span>Unproven inputs</span><span>Published to customer</span></div>
-      ${cs.map(c => { const p = pub.cusma[c.part], mp = byPart[c.part], r = ready[c.part]; return `<a class="partrow" href="#trade" style="color:inherit;text-decoration:none" onclick="${goPart(c.part)}">
-        <span><b>${esc(c.part)}</b> <span class="small muted">${esc(c.customer)}</span><br><span class="small">${esc(c.name)}</span></span>
-        <span>${r ? miniMeter(r.score) : "—"}</span><span class="big">${mp ? cad(mp.sales_cad, true) : "—"}</span>
-        <span class="big">${c.rvc_transaction_value_pct}%</span><span class="big">${c.canadian_content_pct}%</span>
-        <span><span class="big" style="color:${unproven(c) ? "var(--bad)" : "var(--pass)"}">${unproven(c)}</span>${mp?.unproven_per_year_cad ? `<br><span class="small muted">${cad(mp.unproven_per_year_cad, true)}/yr</span>` : ""}</span>
-        <span>${p ? st(p.statement.startsWith("Originating") ? "approved" : p.statement === "Not originating" ? "rejected" : "due", p.statement) : `<span class="small muted">not yet</span>`}</span></a>`; }).join("")}
-    </div>
     <h2 id="redtags">Red tags <small>supplier certificates and origin</small></h2>
     <div class="tags">${crit.map(hangtag).join("") || `<p class="small muted">None today.</p>`}</div>
     ${askBox("Where was the aluminium in AMB-230 cast, and can we prove it?")}`;

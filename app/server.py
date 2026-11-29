@@ -384,6 +384,16 @@ def money_view():
     return money.facts(_cached("trade_inputs"))
 
 
+@app.get("/api/suppliers")
+def suppliers_view():
+    """Every supplier with its problems and the fix for each, from the approved list, BOM origin proof and findings."""
+    from . import money, suppliers
+    parts = ["AMB-210", "AMB-220", "AMB-230", "AMB-240", "AMB-250"]
+    vols = {p["part"]: p.get("volume", 0) for p in money.facts(_cached("trade_inputs")).get("parts", [])}
+    return suppliers.build({p: cusma(p) for p in parts}, living(), (_cached("conflicts") or {}).get("conflicts", []),
+                           iso._rows("03_Purchasing/AP/Approved_Supplier_List_2025-11.xlsx"), vols)
+
+
 @app.get("/api/sentinel")
 def sentinel_checks():
     from . import sentinel

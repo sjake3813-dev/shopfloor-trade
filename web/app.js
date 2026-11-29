@@ -219,12 +219,13 @@ function miniMeter(v, label = "Ready to ship") {
 }
 // One part's meter with the three checks behind it, for the CUSMA content page.
 function readyPanel(r) {
-  const row = c => `<div class="rcheck"><div class="rhead"><b>${esc(c.label)}</b><span class="small muted">${esc(c.detail)}</span><span class="num">${c.score}</span></div>
+  const plain = { origin: "Proof of where materials were made", findings: "Open quality problems", paperwork: "Customer forms" };
+  const row = c => `<div class="rcheck"><div class="rhead"><b>${esc(plain[c.key] || c.label)}</b><span class="small muted">${esc(c.detail)}</span><span class="num">${c.score} out of 100</span></div>
       <div class="rbar"><i style="width:${c.score}%;background:${band(c.score)}"></i></div>
       ${c.items?.length ? why(c.items.map(i => i.severity
         ? `<div class="flagrow">${st(i.severity, i.severity)}<span>${esc(i.what)}</span></div>`
         : `<div class="flagrow"><span class="ck ${i.ok ? "verified" : "not_found"}">${i.ok ? "✓" : "✗"}</span><span>${esc(i.label)}</span></div>`).join(""), c.key === "findings" ? "What's open" : "What's needed") : ""}</div>`;
-  return `<div class="panel ready"><div class="ready-dial">${miniMeter(r.score)}<span>ready to ship</span></div>
+  return `<div class="panel ready"><div class="ready-dial">${miniMeter(r.score)}<span>${shipVerdict(r.score)[1]}<br>${r.score} out of 100</span></div>
     <div class="ready-checks">${r.checks.map(row).join("")}</div></div>`;
 }
 
@@ -591,9 +592,9 @@ V.trade = async () => {
         <div class="legend"><span><i style="background:var(--dye)"></i>Made at Avonbrook ${conv.toFixed(2)}</span><span><i style="background:var(--pass)"></i>Proven North American ${orig.toFixed(2)}</span><span><i style="background:var(--tag-red)"></i>Non-CUSMA ${non.toFixed(2)}</span><span><i style="background:#E0703A"></i>Origin unproven ${unp.toFixed(2)}</span></div>
       </div>
       <div class="panel"><div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-        <div><div class="small muted">Regional value content, transaction value</div><div class="big num">${c.rvc_transaction_value_pct}%</div></div>
-        <div><div class="small muted">Net cost method (approx.)</div><div class="big num">${c.rvc_net_cost_pct_approx}%</div></div>
-        <div><div class="small muted">Canadian content</div><div class="big num">${c.canadian_content_pct}%</div></div></div>
+        <div><div class="big num">${c.rvc_transaction_value_pct}%</div><div class="small muted">of the ${cad(c.price_cad)} price is North American. CUSMA uses this to decide if the part crosses duty-free.</div></div>
+        <div><div class="big num">${c.rvc_net_cost_pct_approx}%</div><div class="small muted">the same share worked out on cost instead of price (rough)</div></div>
+        <div><div class="big num">${c.canadian_content_pct}%</div><div class="small muted">of the price is made in Canada</div></div></div>
         ${why(`<p class="small muted" style="margin:0">${esc(c.formula)} Canadian content = (work done in Stratford ${c.made_in_canada_cad.toFixed(2)} + inputs proven Canadian ${c.canadian_inputs_cad.toFixed(2)}) / price.</p>`, "How it's calculated")}</div>
     </div>
     ${hs ? `<div class="panel" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h3 style="margin:0">Suggested HS ${esc(hs.suggested_hs6)}</h3>${st("to_confirm", "broker to confirm")}<span class="small muted">${Math.round(hs.confidence * 100)}% confident</span></div>

@@ -2,7 +2,7 @@
    Neutral greys, one restrained blue accent, muted status colours used only where status demands it.
    Inter with tabular numerals; 1px borders; 6–8px radii; no decorative shadows. */
 :root{
-  --paper:#F6F7F9; --surface:#FFFFFF; --sunk:#F3F4F6; --ink:#101828; --ink-2:#475467; --ink-3:#667085;
+  --paper:#F6F7F9; --surface:#FFFFFF; --sunk:#F3F4F6; --ink:#101828; --ink-2:#344054; --ink-3:#4D5869;
   --rule:#E4E7EC; --rule-2:#EEF0F3; --rule-strong:#D0D5DD;
   --dye:#2D55A6; --dye-2:#24478C; --dye-wash:#EEF2FA;
   --tag-yellow:#D08A12; --warn:#8A5300; --warn-wash:#FDF6E8;
@@ -15,13 +15,13 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#E7E9EC; --ink-2:#B3B9C3; --ink-3:#8C939F;
+  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#EEF0F2; --ink-2:#C9CED6; --ink-3:#A7AEB9;
   --rule:#272C35; --rule-2:#20242C; --rule-strong:#343A45; --dye:#86A6E6; --dye-2:#A0BAED; --dye-wash:#1B2333;
   --tag-yellow:#D49A33; --warn:#E3AD5C; --warn-wash:#2A2213; --tag-red:#D9493B; --bad:#F08A7E; --bad-wash:#2C1816;
   --pass:#62C392; --pass-wash:#14261C; --pass-mark:#3FA872;
   --shadow:none; color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#E7E9EC; --ink-2:#B3B9C3; --ink-3:#8C939F;
+  --paper:#0E1014; --surface:#15181E; --sunk:#1A1E25; --ink:#EEF0F2; --ink-2:#C9CED6; --ink-3:#A7AEB9;
   --rule:#272C35; --rule-2:#20242C; --rule-strong:#343A45; --dye:#86A6E6; --dye-2:#A0BAED; --dye-wash:#1B2333;
   --tag-yellow:#D49A33; --warn:#E3AD5C; --warn-wash:#2A2213; --tag-red:#D9493B; --bad:#F08A7E; --bad-wash:#2C1816;
   --pass:#62C392; --pass-wash:#14261C; --pass-mark:#3FA872;
@@ -29,7 +29,7 @@
 
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:400 14px/1.5 var(--font);font-feature-settings:"cv11","ss01";background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
+body{font:400 15px/1.55 var(--font);font-feature-settings:"cv11","ss01";background:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased}
 *{font-variation-settings:normal !important}
 a{color:var(--dye)}
 :focus-visible{outline:2px solid var(--dye);outline-offset:2px;border-radius:4px}
