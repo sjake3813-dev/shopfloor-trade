@@ -1,35 +1,62 @@
-# ShopFloor Trade: 2–3 minute demo script (Track A)
+# ShopFloor Trade: video directions (Track A, 2–3 minutes)
 
-**Live app:** https://shopfloor-trade.fly.dev · press **Demo admin** on the sign-in page (no password).
-Open a private window on the same address and press **Demo customer** (Brennick's buyer).
-Set "Reviewing as" (top right) to Teresa Lindgren.
+What you need open:
 
-The voiceover is `VOICEOVER.txt` (one paragraph per screen). Cards show only the headline; press **▸ Details** (or **▸ Proof**) to show the proof chips.
+- **The app:** https://shopfloor-trade.fly.dev. Press **Demo admin** on the sign-in page (no password).
+- **A second, private window:** the same address, signed in with **Demo customer**. This is Brennick's buyer.
+- **The deck:** the ShopFloor Trade presentation, for slides 1, 2, 4 and 9.
+- **The script:** `VOICEOVER.txt`. Each paragraph goes with one row of the table below.
 
-| # | Voiceover starts with… | On screen |
-|---|---|---|
-| 1 | "Hi, I'm Jacob…" | Slide 1 (cover) |
-| 2 | "Avonbrook Precision Works is…" | Slide 3 (the messy data room), or scroll the **Evidence room** |
-| 3 | "ShopFloor Trade reads that folder…" | Slide 4 (how it works), or **Data control** |
-| 4 | "This is the trade view…" | **Today**: the four money tiles (C$280k, C$82k, C$21,900, C$346.95), then the **Ready to ship** column in the parts table |
-| 5 | "Take this Brennick mount…" | Click the **AMB-240** row → **CUSMA content**: the ready-to-ship meter (15) and its three bars → **▸ What's open** → point at the red "C$30.41 a part has no proof of origin: C$18,246 a year" line |
-| 6 | "Now tariffs…" | Scroll to **U.S. tariffs**: the red line "A CUSMA certificate does not remove Section 338's 50%" → click the **D026** chip (Marcus's "we're exempt" email) → the two codes, 8431.39 vs 7326.90 → **April reply to Brennick: 4 to fix** → the "If Brennick's volume halves: C$71,400 a year" line |
-| 7 | "The same evidence fills the EU passport…" | **Product passport** → the "Origin & country where metal was cast" field → **▸ Proof** → click the **D054** chip (the French mill certificate opens on "Coulée aux Émirats arabes unis") → scan the QR code with your phone → tap **Français** |
-| 8 | "Brennick's buyer signs in…" | Customer window: **Ask for an origin statement** on AMB-240 → admin **Customer portal**: reply, attach `D122`, publish **Under review** → reload the customer window → back in admin, **Today**: the AMB-240 meter has moved from 15 to 25 |
-| 9 | "Prove an input once…" | Last slide |
+## Before you record (10 minutes)
 
-About 400 words: roughly 2 minutes 40 seconds at a calm pace, so keep the clicks brisk to stay under 3 minutes.
+1. **Browser.**
+   - Use Chrome at about 1440 × 900, 100% zoom.
+   - Close other tabs, and hide the bookmarks bar (Cmd+Shift+B).
+2. **Sign in.**
+   - Admin window: sign in with **Demo admin**, then set **Reviewing as** (top right) to **Teresa Lindgren**.
+   - Private window (Cmd+Shift+N): sign in with **Demo customer**.
+3. **Check AMB-240 is fresh.**
+   - Open **Customer portal** in the admin window.
+   - If AMB-240 says anything was published, press **Withdraw** on it, so its card reads **15 out of 100** at step 5.
+   - Don't publish anything to Brennick before recording.
+4. **Have your phone ready** to scan the passport QR code at step 7. Test the scan once.
+5. **Go to the start.** Open **Today** in the admin window and scroll to the top.
+6. **Recorder.**
+   - Record the browser window only (QuickTime: File → New Screen Recording → pick the window), with your mic on.
+   - Or record silently and read `VOICEOVER.txt` over it afterwards.
+7. **Rehearse.** Read the script once out loud. It's about 400 words, roughly 2 minutes 40 seconds. Keep clicks brisk.
 
-**Before recording:** don't publish anything to Brennick beforehand, or the AMB-240 meter won't read 15 at step 5. After a practice run, reset it in **Customer portal** → **Withdraw** on AMB-240.
+## Shot by shot
 
-**Optional, for a technical judge (20 s):** with Claude Code connected to the buyer endpoint (command in README), ask
-"Does BMH-IM-5120 qualify under CUSMA?" The agent answers with Avonbrook's published "Under review" statement.
+| # | Say (paragraph starts with…) | Do on screen | About |
+|---|---|---|---|
+| 1 | "Hi, I'm Jacob…" | Deck, **slide 1** (cover) | 0:08 |
+| 2 | "Avonbrook Precision Works is…" | Deck, **slide 2** (three paperwork jobs). Optional: slide 3 (the data room) on "messy folder" | 0:18 |
+| 3 | "ShopFloor Trade reads that folder…" | Deck, **slide 4** (how it works) | 0:15 |
+| 4 | "This is the trade view…" | App, **Today**: the headline **None of the 5 parts is ready to ship yet**, then slowly scroll the five part cards. Rest on one card's ✗ lines and its **Next step** | 0:22 |
+| 5 | "Take this Brennick mount…" | Click the **AMB-240** card. On **CUSMA content**, point at **15 out of 100**, then **74.3% of the C$238 price is North American**, then the red line **C$30.41 a part has no proof of origin: C$18,246 a year** | 0:20 |
+| 6 | "Now tariffs…" | Scroll to **U.S. tariffs**: the red line **A CUSMA certificate does not remove Section 338's 50%**, the two codes **8431.39** and **7326.90**, then **April reply to Brennick: 4 to fix** and its ✗ lines, ending on **If Brennick's volume halves: C$71,400 a year** | 0:28 |
+| 7 | "The same evidence fills the EU passport…" | **Product passport** → the **Origin & country where metal was cast** field (marked **conflict**) → **▸ Proof** → click the **D054** chip (the French mill certificate). Then scan the QR code with your phone and tap **Français** | 0:22 |
+| 8 | "Brennick's buyer signs in…" | Private window: **Ask for an origin statement** on AMB-240. Admin window, **Customer portal**: reply, attach **D122**, publish **Under review**. Reload the private window to show the reply, then open admin **Today** to show AMB-240's score has gone up | 0:20 |
+| 9 | "Prove a material once…" | Deck, **last slide** (slide 9) | 0:08 |
 
-## Likely judge questions
+Tips:
 
-- **"Is the CUSMA number a legal determination?"** No. It's an estimate with the math shown line by line, for a customs broker. Unproven inputs count against you on purpose.
-- **"Can the customer see your internal findings?"** No. A customer account is blocked from every page and API except its own portal. Try it with Demo customer.
-- **"What if the AI makes something up?"** Every quote is matched against the source text by software, and nothing is published until a person approves it.
-- **"What does it cost to run?"** About 50 cents of AI credits for the whole data room (GLM-5.3 on Spur, hosted in Canada); hosting is about 20 cents a day.
+- **Mouse.** Move it slowly, and rest it on the number you're saying.
+- **Phone shot.** For the QR code in step 7, film it with a second phone, or skip the scan and open the public passport link shown on the page.
+- **Optional shot for a technical judge (20 seconds).** With Claude Code connected to the buyer MCP endpoint (the command is in the README), ask *"Does BMH-IM-5120 qualify under CUSMA?"* The agent answers with Avonbrook's published "Under review" statement.
 
-**After judging:** `fly secrets set SFR_DEMO_BUTTONS=0 --app shopfloor-trade` removes the demo buttons.
+## After recording
+
+1. **Reset AMB-240.** In **Customer portal**, press **Withdraw** on AMB-240 so the next run starts at 15.
+2. **Upload.** Upload to YouTube as **Unlisted**, titled *ShopFloor Trade – K-Dub Hacks 2026 (Track A)*.
+3. **Submit.** Paste the link into the README and the submission form.
+4. **Check the video.** It's under 3 minutes, and no password or personal email is on screen.
+
+## After judging
+
+Run this to remove the demo buttons:
+
+```bash
+fly secrets set SFR_DEMO_BUTTONS=0 --app shopfloor-trade
+```

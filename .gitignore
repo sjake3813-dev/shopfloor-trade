@@ -8,3 +8,5 @@ __pycache__/
 data/
 # passwords for the live demo
 PRIVATE-NOTES.md
+# Jake's own judging prep, not for the public repo
+Q-AND-A.md
