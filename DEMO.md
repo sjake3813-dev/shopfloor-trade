@@ -1,5 +1,7 @@
 # ShopFloor Trade: video directions (Track A, 2–3 minutes)
 
+**Voiceover:** `VOICEOVER.txt` is the spoken words only, ready to paste into ElevenLabs. It's timed to the screen recording of 29 November 2026 at 1:17 PM (2 minutes 44 seconds). That recording clicks through the app with no slides: Today, Review queue, Suppliers, Contradictions, CUSMA content, Product passport, Customer portal and Brennick's view, Crosswalks, Evidence room, and Data control. The table further down is the earlier plan that used slides.
+
 What you need open:
 
 - **The app:** https://shopfloor-trade.fly.dev. Press **Demo admin** on the sign-in page (no password).
