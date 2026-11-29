@@ -47,6 +47,50 @@ const st = (v, label) => `<span class="st ${tone(v)}">${esc(label ?? String(v).r
 const words = { exclusion_questionable: "exclusion in doubt", typical_value_only: "typical value only", supported_needs_check: "needs a check", to_confirm: "to confirm", not_checked: "not checked yet" };
 const stw = v => st(v, words[v] || String(v).replaceAll("_", " "));
 
+// ---------- reason first: every rated problem leads with a short reason, then why it got that rating ----------
+const SEV_WORD = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
+const SEV_MEANS = {
+  critical: "Critical means it can fail the audit or lose a customer on its own.",
+  high: "High means it breaks an ISO 9001 rule or one of Avonbrook's own procedures, so it must be fixed before the audit.",
+  medium: "Medium means it should be fixed, but it won't stop the audit by itself.",
+  low: "Low means it's a small tidy-up or just needs a sign-off.",
+};
+// [pattern, reason, why it matters when no better explanation is on file]. First match wins, so the order matters.
+const REASONS = [
+  [/welder|ticket/i, "Welder tickets expired", "Welds made by a welder without a current ticket fall outside the welding certification, so customers can't rely on them."],
+  [/outside its ISO 9001 scope|scope of/i, "Supplier's certificate doesn't cover it", "Their certificate only covers other products, so it doesn't prove they can make this one."],
+  [/website claims.*ISO 9001|claims every job|not certified|certification claimed/i, "Claims a certificate Avonbrook doesn't hold", "Telling customers Avonbrook is certified when it isn't is a false claim. An auditor or customer would see it straight away."],
+  [/claims.*certification|certificate covers/i, "Claims a certificate Avonbrook doesn't hold", "Parts are being sold under a certificate that doesn't cover them. Anyone who checks the certificate will find out."],
+  [/certificate expired|expired/i, "Certificate expired", "Avonbrook keeps buying from them as if the certificate were still valid. ISO 9001 needs proof that every supplier is still fit to use."],
+  [/calibrat|overdue instrument|thermocouple|gauges/i, "Equipment not calibrated", "Measurements from tools that haven't been checked can't be trusted, so parts already accepted with them may be wrong."],
+  [/WPDS|welding parameters/i, "Wrong welding settings posted", "Welders follow the posted sheet, so welds may have been made outside the approved settings."],
+  [/HS classification|HS code|customs code/i, "Wrong customs code", "The customs code sets the duty rate. A wrong or missing one can cancel the duty-free claim."],
+  [/criterion|CUSMA certification/i, "Trade certificate not backed up", "Avonbrook signed that the part crosses the border duty-free before the proof was finished. If customs checks, the claim fails."],
+  [/North American/i, "\"Made in North America\" claim is wrong", "Some materials come from overseas or from unknown places, so the claim misleads customers."],
+  [/Section 232|232 response/i, "Wrong answer on U.S. tariff form", "The U.S. customer pays tariffs based on this form, so a wrong answer can cost them money."],
+  [/origin|melt/i, "Origin not proven", "Without proof of where a material was made, it counts against duty-free status under CUSMA."],
+  [/approved suppliers?|unevaluated|before supplier approval|not on the approved/i, "Supplier not approved", "Avonbrook's own rules say buy only from approved suppliers. Buying from unchecked suppliers is a direct ISO 9001 failure."],
+  [/CAR-|corrective action/i, "Customer fix overdue", "The customer is waiting on this fix and has threatened to downgrade Avonbrook."],
+  [/complaint/i, "Complaint not followed up", "Every customer complaint needs a formal fix with a deadline. Skipping it is an ISO 9001 failure."],
+  [/NCR/i, "Problem report left open", "A known problem has been sitting unresolved far past the deadline in Avonbrook's procedure."],
+  [/internal audit/i, "Internal audits skipped", "ISO 9001 requires Avonbrook to audit itself on schedule. The customer already flagged this gap."],
+  [/management review/i, "Management review not recorded", "Without minutes there's no proof the meeting happened, and ISO 9001 requires written outputs."],
+  [/payment|invoice|paid/i, "Possible double payment", "Money may have gone out twice for one delivery."],
+  [/recycled|CO2|carbon/i, "Wrong environmental numbers", "The numbers going to the customer don't match the actual material, so the claim would be false."],
+  [/mass|weight/i, "Wrong weight on product passport", "The weight feeds the carbon figure too, so the mistake would spread through the passport."],
+];
+function reasonOf(text) {
+  const r = REASONS.find(([re]) => re.test(text || ""));
+  return r ? { reason: r[1], why: r[2] } : { reason: "Records disagree", why: "Two documents say different things, so nobody can be sure which one is right." };
+}
+// Rating, short reason, then why it got that rating. `detail` is the full finding, kept under the reason.
+function reasonTop(sev, reason, whyText, detail, extra = "") {
+  const w = SEV_WORD[sev] || String(sev);
+  return `<div class="card-head">${st(sev, w)}<b>${esc(reason)}</b>${extra}</div>
+    <p class="rz-why"><b>Why it's ${esc(w.toLowerCase())}:</b> ${esc(whyText)} <span class="rz-means">${esc(SEV_MEANS[sev] || "")}</span></p>
+    ${detail ? `<p class="rz-detail">${esc(detail)}</p>` : ""}`;
+}
+
 function toast(msg) {
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
   $("#toasts").append(t); setTimeout(() => t.remove(), 3200);
@@ -349,12 +393,19 @@ async function queueItems() {
   const items = [];
   sen.register_vs_source.forEach(x => items.push({ id: "rule:asl:" + x.supplier, kind: "Supplier register", title: `${x.supplier}: listed as valid, certificate ${x.source_says}`, sev: "critical", body: x.detail, ev: [{ doc_id: x.doc_id, quote: x.quote, path: x.path, check: "verified" }] }));
   if (TRACK() !== "trade") sen.payables.forEach(p => items.push({ id: "rule:ap:" + p.entries.map(e => e.entry).join("-"), kind: "Payables", title: `Possible duplicate payment to ${p.vendor}`, sev: p.severity, body: p.entries.map(e => `${e.invoice}: ${e.total} ${e.cur}, paid ${e.paid}`).join(" · "), ev: [] }));
-  (conf.result?.conflicts || []).filter(conflictInTrack).forEach(c => items.push({ id: "conflict:" + c.title.slice(0, 60), kind: "Contradiction", title: c.title, sev: c.severity, body: c.what_disagrees, ev: c.evidence }));
+  (conf.result?.conflicts || []).filter(conflictInTrack).forEach(c => items.push({ id: "conflict:" + c.title.slice(0, 60), kind: "Contradiction", title: c.title, sev: c.severity, body: c.what_disagrees, ev: c.evidence, why: c.why_it_matters }));
   if (TRACK() === "trade") iso.result = null;
   if (TRACK() === "audit") { inp.result = null; pp.result = null; }
-  (iso.result?.clauses || []).forEach(c => items.push({ id: "iso:" + c.clause, kind: "ISO clause " + c.clause.split(" ")[0], title: `${c.title || c.clause}:${words[c.status] || c.status} (${c.score}%)`, sev: c.status === "met" ? "low" : c.status === "partly" ? "medium" : "high", body: c.plain_summary, ev: c.evidence_for.slice(0, 2) }));
-  (inp.result?.finished_goods_hs || []).forEach(h => items.push({ id: "hs:" + h.part, kind: "HS code", title: `${h.part}: suggested ${h.suggested_hs6}`, sev: "medium", body: h.reasoning, ev: h.codes_seen_in_documents.slice(0, 3) }));
-  (pp.result?.fields || []).forEach(f => items.push({ id: "passport:" + f.key, kind: "Passport field", title: `${f.label}: ${f.value}`, sev: f.status === "evidenced" ? "low" : f.status === "conflict" || f.status === "missing" ? "high" : "medium", body: f.note, ev: f.evidence }));
+  const clauseWhy = { met: ["Requirement proven", "The proof is on file. It just needs someone to sign it off."],
+    partly: ["Requirement only partly proven", "Some proof is on file, but the auditor will ask about the gaps."],
+    none: ["No proof for this requirement", "The auditor will check this at Stage 1, and nothing on file shows it's done."] };
+  (iso.result?.clauses || []).forEach(c => { const [reason, why] = clauseWhy[c.status] || clauseWhy.none;
+    items.push({ id: "iso:" + c.clause, kind: "ISO clause " + c.clause.split(" ")[0], title: `${c.title || c.clause}: ${words[c.status] || c.status} (${c.score} out of 100)`, sev: c.status === "met" ? "low" : c.status === "partly" ? "medium" : "high", body: c.plain_summary, ev: c.evidence_for.slice(0, 2), reason, why }); });
+  (inp.result?.finished_goods_hs || []).forEach(h => items.push({ id: "hs:" + h.part, kind: "HS code", title: `${h.part}: suggested ${h.suggested_hs6}`, sev: "medium", body: h.reasoning, ev: h.codes_seen_in_documents.slice(0, 3),
+    reason: "Customs code to confirm", why: "The customs code sets the duty rate. A wrong one can cancel the duty-free claim." }));
+  const fieldReason = { evidenced: "Passport field proven", conflict: "Passport field contradicts its source", missing: "Passport field missing" };
+  (pp.result?.fields || []).forEach(f => items.push({ id: "passport:" + f.key, kind: "Passport field", title: `${f.label}: ${f.value}`, sev: f.status === "evidenced" ? "low" : f.status === "conflict" || f.status === "missing" ? "high" : "medium", body: f.note, ev: f.evidence,
+    reason: fieldReason[f.status] || "Passport field needs checking", why: f.status === "evidenced" ? "The proof is on file. It just needs someone to sign it off." : "The EU customer will rely on this field, so it has to match the proof." }));
   return items;
 }
 async function queueCount() {
@@ -364,8 +415,9 @@ V.queue = async () => {
   const items = await queueItems();
   const open = items.filter(i => !(S.reviews[i.id] || []).length), done = items.filter(i => (S.reviews[i.id] || []).length);
   const sev = { critical: 0, high: 1, medium: 2, low: 3 };
-  const card = i => `<div class="panel flat card"><div class="card-head">${st(i.sev, i.sev)}<b>${esc(i.title)}</b>${stakeChip(i.title + " " + i.body)}<span class="tagline">${esc(i.kind)}</span></div>
-    ${why(`<p>${esc(i.body)}</p><div>${cites(i.ev)}</div>`)}${reviewBox(i.id)}</div>`;
+  const card = i => { const r = reasonOf(i.title);
+    return `<div class="panel flat card">${reasonTop(i.sev, i.reason || r.reason, i.why || r.why, i.title, stakeChip(i.title + " " + i.body) + `<span class="tagline">${esc(i.kind)}</span>`)}
+    ${why(`<p>${esc(i.body)}</p><div>${cites(i.ev)}</div>`)}${reviewBox(i.id)}</div>`; };
   const rank = (a, b) => sev[a.sev] - sev[b.sev] || stakeSum(b.title + " " + b.body) - stakeSum(a.title + " " + a.body);
   return `<h1>Review queue</h1>
     <p class="lede">${open.length} to sign off, ${done.length} decided. Most urgent and most money first.</p>
@@ -671,8 +723,9 @@ V.passport = async () => {
 };
 
 function conflictCard(c) {
-  return `<div class="panel flat card"><div class="card-head">${st(c.severity, c.severity)}<b>${esc(c.title)}</b>${stakeChip(c.title + " " + c.what_disagrees)}${c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join("")}</div>
-    ${why(`<p style="margin:0 0 4px">${esc(c.what_disagrees)}</p><p class="small muted" style="margin:0 0 4px">${esc(c.why_it_matters)}</p>
+  return `<div class="panel flat card">${reasonTop(c.severity, reasonOf(c.title).reason, c.why_it_matters || reasonOf(c.title).why, c.title,
+      stakeChip(c.title + " " + c.what_disagrees) + c.affects.map(a => `<span class="tagline">${esc(a.replaceAll("_", " "))}</span>`).join(""))}
+    ${why(`<p style="margin:0 0 4px">${esc(c.what_disagrees)}</p>
     <div>${cites(c.evidence)}</div><p class="small" style="margin:8px 0 0"><b>Next step:</b> ${esc(c.recommended_action)} <span class="muted">Decided by ${esc(c.who_should_decide)}.</span></p>`)}
     ${reviewBox("conflict:" + c.title.slice(0, 60))}</div>`;
 }
@@ -682,12 +735,14 @@ V.conflicts = async () => {
   if (TRACK() === "trade") { s.payables = []; s.revisions = []; }
   return `<h1>Contradictions</h1><p class="lede">Where documents disagree with each other or with the website.</p>
     <h2>Found by rules <small>no AI</small></h2><div class="stack">
-    ${moreList([...s.register_vs_source.map(x => `<div class="panel flat card"><div class="card-head">${st("critical", "critical")}<b>${esc(x.supplier)}: listed “${esc(x.register_says)}”, certificate ${esc(x.source_says)}</b><span class="tagline">8.4</span></div>
+    ${moreList([...s.register_vs_source.map(x => `<div class="panel flat card">${reasonTop("critical", "Certificate expired", reasonOf("expired").why,
+        `${x.supplier}: the approved supplier list says “${x.register_says}”, but the certificate ${x.source_says}.`, `<span class="tagline">ISO 9001 clause 8.4</span>`)}
       ${why(`<p class="small" style="margin:0 0 6px">${esc(x.detail)}</p><div>${cites([{ doc_id: x.doc_id, quote: x.quote, path: x.path, check: "verified" }])}</div>`)}${reviewBox("rule:asl:" + x.supplier)}</div>`),
-    ...s.payables.map(p => `<div class="panel flat card"><div class="card-head">${st(p.severity, p.severity)}<b>Possible duplicate payment to ${esc(p.vendor)}</b><span class="tagline">payables</span></div>
+    ...s.payables.map(p => `<div class="panel flat card">${reasonTop(p.severity, "Possible double payment", "Money may have gone out twice for one delivery. Accounts payable needs to check before the books close.",
+        `${p.vendor}: two entries look like the same invoice.`, `<span class="tagline">payables</span>`)}
       ${why(`<table class="table"><tr><th>Entry</th><th>Invoice</th><th class="num">Total</th><th>Paid</th></tr>${p.entries.map(e => `<tr><td class="num">${e.entry}</td><td>${esc(e.invoice)}</td><td class="num">${e.total} ${esc(e.cur)}</td><td>${esc(e.paid)}</td></tr>`).join("")}</table>`)}
       ${reviewBox("rule:ap:" + p.entries.map(e => e.entry).join("-"))}</div>`),
-    ...s.revisions.map(v => `<div class="panel flat card"><div class="card-head">${st("medium", "versions")}<b>${esc(v.note)}</b><span class="tagline">7.5</span></div>
+    ...s.revisions.map(v => `<div class="panel flat card">${reasonTop("medium", "Two versions of one document", "People may be working from the wrong copy.", v.note, `<span class="tagline">ISO 9001 clause 7.5</span>`)}
       ${why(`<div>${v.files.map(f => `<button class="cite" onclick='openDoc(${J(f.doc_id)})'><b>${esc(f.doc_id)}</b><span>${esc(f.path.split("/").pop())}</span></button>`).join("")}</div>`, "Files")}</div>`)], 4, h => h)}</div>
     <h2>Found by the AI <small>every quote checked</small></h2>
     ${r.result ? `<div class="stack">${moreList(r.result.conflicts, 8, conflictCard)}</div>` : invite("conflicts", "Cross-read all 200 documents", "Compare invoices, certificates, drawings, emails and the website against each other, in English and French.", "Find contradictions")}`;

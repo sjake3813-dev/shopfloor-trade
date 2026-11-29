@@ -272,6 +272,16 @@ a.cc-kpi{text-decoration:none}
 .sp-ai,.sp-parts{display:block;font-size:13px;color:var(--ink-3);margin-top:3px}
 .sp-fix{font-size:14.5px;line-height:1.5;color:var(--ink)}.sp-k{display:none}
 .sp-src{min-width:0}.sp-src .cite b{margin-right:6px}.sp-src .cite{margin:0;display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.sp-ok{color:var(--pass);margin:0 0 10px}
+/* Reason first: rating + short reason, then why it got that rating, then the full finding. */
+.rz-why{margin:8px 0 0;font-size:14.5px;line-height:1.55;color:var(--ink);max-width:90ch}.rz-why>b{font-weight:600}
+.rz-means{display:block;margin-top:2px;font-size:13px;color:var(--ink-3)}
+.rz-detail{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:var(--ink-2);max-width:90ch}
+.sp-row{grid-template-columns:100px minmax(0,1.7fr) minmax(0,1.3fr) minmax(0,.6fr)}
+.sp-what-d{display:block;margin-top:2px;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.sp-whyline{display:block;margin-top:6px;font-size:14px;line-height:1.5;color:var(--ink)}.sp-whyline b{display:inline;font-size:inherit}
+.sp-means{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+.sp-means div{min-width:0}.sp-means dt{margin-bottom:4px}.sp-means dd{margin:0;font-size:13px;line-height:1.45;color:var(--ink-2)}
+@media (max-width:760px){.sp-means{grid-template-columns:1fr 1fr}.sp-row{grid-template-columns:1fr}}
 /* Chart rows are links to each supplier's page. */
 .sp-crow{grid-template-columns:minmax(150px,1fr) minmax(170px,1fr) minmax(0,2.4fr) 110px 14px;text-decoration:none}
 .sp-go{font-size:20px;color:var(--ink-3);line-height:1}.sp-crow:hover .sp-go{color:var(--dye)}

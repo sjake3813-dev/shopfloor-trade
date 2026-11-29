@@ -30,13 +30,34 @@ WHAT = {
     "review_due": "Yearly supplier review is due",
     "paid_twice": "May have been paid twice for one invoice",
 }
-ORIGIN = {
-    "unproven": ("high", "No proof of where the {m} was made"),
-    "unknown": ("high", "No proof of where the {m} was made"),
-    "not_checked": ("high", "Nobody has checked where the {m} was made"),
-    "conflicting": ("high", "Papers disagree on where the {m} was made"),
-    "supported_needs_check": ("medium", "Proof of where the {m} was made is on file but needs checking"),
+# The short reason shown first, then why it got its rating.
+REASON = {
+    "not_approved": "Not approved",
+    "cert_expired": "Certificate expired",
+    "cert_expiring": "Certificate running out",
+    "cert_no_expiry": "Certificate date missing",
+    "review_due": "Yearly review due",
+    "paid_twice": "Possible double payment",
 }
+WHY = {
+    "not_approved": "Avonbrook's own rules say buy only from approved suppliers. Buying from an unchecked supplier is a direct "
+                    "ISO 9001 failure an auditor will find.",
+    "cert_expired": "Avonbrook is relying on a certificate that no longer exists, and the list still calls it valid. An auditor "
+                    "would write this up on sight.",
+    "cert_expiring": "Once it runs out, the supplier no longer counts as approved.",
+    "cert_no_expiry": "Without a date, nobody can tell when the certificate stops being valid.",
+    "review_due": "ISO 9001 asks Avonbrook to check each supplier once a year.",
+    "paid_twice": "Money may have gone out twice for one delivery.",
+}
+ORIGIN = {
+    "unproven": ("high", "No proof of where the {m} was made", "Origin not proven"),
+    "unknown": ("high", "No proof of where the {m} was made", "Origin not proven"),
+    "not_checked": ("high", "Nobody has checked where the {m} was made", "Origin not checked"),
+    "conflicting": ("high", "Papers disagree on where the {m} was made", "Origin papers disagree"),
+    "supported_needs_check": ("medium", "Proof of where the {m} was made is on file but needs checking", "Origin proof needs checking"),
+}
+ORIGIN_WHY = ("Without proof of where it was made, the {m} counts against duty-free status under CUSMA, so parts that use it "
+              "may pay tariffs at the border.")
 PLAIN = [(r"MIG wire", "MIG welding wire"), (r"TIG rod", "TIG welding rod"), (r"powder coat", "powder paint"), (r"Corni[eè]re aluminium", "aluminium angle"),
          (r"T[oô]le|plaque aluminium", "aluminium plate")]
 
@@ -86,10 +107,11 @@ def build(contents: dict, living: list[dict], conflicts: list[dict], asl: list[d
         s.update(full_name=r.get("Supplier"), on_list=True, approved=str(r.get("Status", "")).lower() == "approved")
     keys = list(sup)
 
-    def add(s, kind, sev, what, fix, source=None, parts=None, detail=""):
+    def add(s, kind, sev, what, fix, source=None, parts=None, detail="", reason=None, why=None):
         if kind in FIX and any(i["kind"] == kind for i in s["issues"]):
             return                                         # one of each rule-found kind; AI findings may restate it
         s["issues"].append({"kind": kind, "severity": sev, "what": what, "fix": fix, "detail": detail,
+                            "reason": reason or REASON.get(kind), "why": why or WHY.get(kind),
                             "parts": sorted(parts or []), "source": source})
 
     # Rule-found problems (approved list, certificate, review, double payment).
@@ -123,12 +145,13 @@ def build(contents: dict, living: list[dict], conflicts: list[dict], asl: list[d
         for m in s["materials"].values():
             if m["line"].get("originating") or m["status"] not in ORIGIN:
                 continue
-            sev, what = ORIGIN[m["status"]]
+            sev, what, reason = ORIGIN[m["status"]]
             ev = (m["line"].get("evidence") or [{}])[0]
             add(s, "origin", sev, what.format(m=m["name"]),
                 m["line"].get("next_step") or "Ask the supplier for a signed origin statement and the mill certificate.",
                 {"doc_id": ev.get("doc_id"), "path": ev.get("path")} if ev.get("doc_id") else None, m["parts"],
-                f"{m['pn']}: {m['desc']}. Without proof it counts against duty-free status under CUSMA.")
+                f"{m['pn']}: {m['desc']}. Without proof it counts against duty-free status under CUSMA.",
+                reason=reason, why=ORIGIN_WHY.format(m=m["name"]))
 
     # AI contradictions that name the supplier, unless a rule already said the same thing.
     for c in conflicts:
@@ -140,7 +163,8 @@ def build(contents: dict, living: list[dict], conflicts: list[dict], asl: list[d
                 continue
             ev = (c.get("evidence") or [{}])[0]
             add(sup[k], "finding", c.get("severity", "medium"), c["title"], c.get("recommended_action") or "Review the finding.",
-                {"doc_id": ev.get("doc_id"), "path": ev.get("path")} if ev.get("doc_id") else None)
+                {"doc_id": ev.get("doc_id"), "path": ev.get("path")} if ev.get("doc_id") else None,
+                why=c.get("why_it_matters"))                # the short reason comes from the page's reason rules
 
     out = []
     for s in sup.values():
