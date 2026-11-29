@@ -22,7 +22,8 @@
       <a data-tab="overview" href="#overview"><i>◎</i>Today</a>
       <a data-tab="queue" href="#queue"><i>✓</i>Review queue <em id="qcount"></em></a>
       <a data-tab="inbox" href="#inbox"><i>⇣</i>Inbox and scanner</a>
-      <a data-tab="suppliers" href="#suppliers"><i>⇆</i>Suppliers</a>
+      <div class="navdrop"><a data-tab="suppliers" href="#suppliers"><i>⇆</i>Suppliers</a><button class="navcaret" id="supcaret" aria-expanded="false" aria-controls="supnav" aria-label="Show the list of suppliers">▾</button></div>
+      <div class="subnav" id="supnav" hidden></div>
       <div class="navgroup" data-only="audit">ISO 9001</div>
       <a data-tab="iso" href="#iso"><i>§</i>Readiness</a>
       <a data-tab="coach" href="#coach"><i>➜</i>Coach</a>

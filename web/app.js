@@ -820,7 +820,10 @@ document.addEventListener("keydown", e => {
 });
 
 // ---------- shell ----------
-let TAB = location.hash.slice(1) || "overview";
+// "#suppliers/hartwell" → tab "suppliers", sub-page "hartwell". Views get the sub-page as their argument.
+const route = () => { const [t, ...r] = (location.hash.slice(1) || "overview").split("/"); return [t || "overview", decodeURIComponent(r.join("/"))]; };
+let [TAB, SUB] = route();
+const navOn = a => a.dataset.tab === TAB && (a.dataset.sub === undefined || a.dataset.sub === SUB);
 async function paintShell() {
   const s = S.status || (S.status = await api("/api/status"));
   $("#aistate").innerHTML = s.ai_available
@@ -838,20 +841,20 @@ async function paintShell() {
   }
 }
 async function render() {
-  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === TAB));
+  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", navOn(a)));
   document.body.classList.remove("railopen");
   const view = $("#view");
   view.innerHTML = `<div class="skel" style="width:35%;height:28px"></div><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div>`;
   try {
     await paintShell();
     if (!tabInTrack(TAB)) { TAB = "overview"; history.replaceState(null, "", "#overview"); }
-    document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === TAB));
+    document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", navOn(a)));
     [S.reviews, S.money] = await Promise.all([api("/api/reviews"), api("/api/money").catch(() => null)]);
-    view.innerHTML = await V[TAB]();
+    view.innerHTML = await V[TAB](SUB);
     queueCount(); requestCount();
   } catch (e) { view.innerHTML = `<div class="invite"><div><h3>This page couldn't load</h3><p>${esc(e.message)}. Check the server is running, then reload.</p></div></div>`; console.error(e); }
 }
-window.addEventListener("hashchange", () => { TAB = location.hash.slice(1) || "overview"; if (V[TAB]) { render(); $("#view").focus({ preventScroll: true }); window.scrollTo(0, 0); } });
+window.addEventListener("hashchange", () => { [TAB, SUB] = route(); if (V[TAB]) { render(); $("#view").focus({ preventScroll: true }); window.scrollTo(0, 0); } });
 $("#reviewer").value = REVIEWER();
 $("#reviewer").addEventListener("change", e => { store.set("sfr_reviewer", e.target.value.trim() || "Teresa Lindgren"); toast("Reviewing as " + REVIEWER()); });
 $("#theme").addEventListener("click", () => {

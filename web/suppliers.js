@@ -1,10 +1,15 @@
-/* Suppliers: one chart of who has problems, then each supplier's problems with the fix beside each one.
+/* Suppliers: a chart of who has problems, then one page per supplier with each problem beside its fix.
+   The side menu's Suppliers item folds out into the list of suppliers; each opens #suppliers/<name>.
    Data from /api/suppliers (approved supplier list, BOM origin proof, red tags, findings). Loaded after app.js. */
 TABS.audit.push("suppliers"); TABS.trade.push("suppliers");
 
 const SP_SEV = { critical: ["Urgent", "bad"], high: ["Important", "bad"], medium: ["Soon", "warn"], low: ["Routine", "none"] };
-const spId = s => "sup-" + s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-const spGo = s => `document.getElementById('${spId(s)}')?.scrollIntoView({behavior:'smooth',block:'start'})`;
+const spSlug = s => s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+let SP_CACHE = null;
+const spData = fresh => {
+  if (fresh || !SP_CACHE) SP_CACHE = api("/api/suppliers").catch(e => { SP_CACHE = null; throw e; });
+  return SP_CACHE;
+};
 
 function spSource(src) {
   if (!src) return "";
@@ -24,25 +29,35 @@ function spIssue(i) {
     <div class="sp-fix"><span class="sp-k">How to fix</span>${esc(i.fix)}</div>
     <div class="sp-src">${spSource(i.source)}</div></div>`;
 }
-function spCard(s) {
-  const mats = [...new Set(s.materials.map(m => m.name))];
-  return `<section class="sp-card lv-${s.level}" id="${spId(s)}" aria-labelledby="${spId(s)}-h">
-    <header class="sp-head">
-      <div><h2 id="${spId(s)}-h">${esc(s.name)}</h2>${s.full_name !== s.name ? `<div class="sp-full">${esc(s.full_name)}</div>` : ""}</div>
-      ${st(s.approved ? "approved" : "rejected", s.approved ? "On the approved list" : "Not approved")}
-    </header>
-    <p class="sp-sup">Sells Avonbrook ${mats.map(esc).join(", ")}${s.parts.length ? `, used in ${s.parts.map(esc).join(", ")}` : ""}.
-      ${s.spend_cad ? `About <b>${cad(s.spend_cad, true)} a year</b>.` : ""}</p>
-    ${s.issues.length ? `<div class="sp-issues"><div class="sp-row sp-th" aria-hidden="true"><span>How urgent</span><span>What's wrong</span><span>How to fix</span><span>Proof</span></div>
-      ${s.issues.map(spIssue).join("")}</div>` : `<p class="sp-ok">No problems found.</p>`}
-  </section>`;
-}
+const spUrgent = s => s.issues.filter(i => SP_SEV[i.severity]?.[1] === "bad").length;
 
-V.suppliers = async () => {
-  const d = await api("/api/suppliers"), sm = d.summary;
-  const top = s => s.issues[0] ? esc(s.issues[0].what) : "No problems found";
+// ---------- side menu: Suppliers folds out into the list of suppliers ----------
+function spOpen(open) {
+  const box = $("#supnav"), caret = $("#supcaret");
+  if (!box || !caret) return;
+  box.hidden = !open; caret.setAttribute("aria-expanded", String(open));
+  caret.setAttribute("aria-label", open ? "Hide the list of suppliers" : "Show the list of suppliers");
+}
+async function spNav() {
+  const box = $("#supnav");
+  if (!box) return;
+  try {
+    const d = await spData();
+    box.innerHTML = d.suppliers.map(s => `<a data-tab="suppliers" data-sub="${spSlug(s)}" href="#suppliers/${spSlug(s)}">
+      <span>${esc(s.name)}</span><em class="lv-${s.level}" title="${s.issues.length} problem${s.issues.length === 1 ? "" : "s"} to fix">${s.issues.length || ""}</em></a>`).join("");
+    box.querySelectorAll("a").forEach(a => a.classList.toggle("on", navOn(a)));
+  } catch (e) { box.innerHTML = ""; }
+}
+$("#supcaret")?.addEventListener("click", e => { e.preventDefault(); spOpen($("#supnav").hidden); });
+window.addEventListener("hashchange", () => { if (TAB === "suppliers") spOpen(true); });
+if (TAB === "suppliers") spOpen(true);
+spNav();
+
+// ---------- pages ----------
+function spOverview(d) {
+  const sm = d.summary, top = s => s.issues[0] ? esc(s.issues[0].what) : "No problems found";
   return `<h1>Suppliers</h1>
-    <p class="lede">Who Avonbrook buys from, what's wrong with each one, and how to fix it.</p>
+    <p class="lede">Who Avonbrook buys from, and how many problems each one has. Pick a supplier to see each problem and how to fix it.</p>
     <div class="cc-kpis sp-kpis">
       <div class="cc-kpi"><span class="cc-kpi-k">Suppliers</span><span class="cc-kpi-v">${sm.suppliers}</span><span class="cc-kpi-s">on the parts lists</span></div>
       <div class="cc-kpi ${sm.with_problems ? "warn" : ""}"><span class="cc-kpi-k">With problems</span><span class="cc-kpi-v">${sm.with_problems}</span><span class="cc-kpi-s">need at least one fix</span></div>
@@ -50,16 +65,48 @@ V.suppliers = async () => {
       <div class="cc-kpi ${sm.not_approved ? "bad" : ""}"><span class="cc-kpi-k">Not approved</span><span class="cc-kpi-v">${sm.not_approved}</span><span class="cc-kpi-s">bought from anyway</span></div>
     </div>
 
-    <h2>Problems by supplier <small>select a supplier to see each problem and its fix</small></h2>
+    <h2>Problems by supplier <small>pick one to open its page</small></h2>
     <div class="sp-chart" role="table" aria-label="Problems by supplier">
       <div class="sp-crow sp-th" role="row"><span role="columnheader">Supplier</span><span role="columnheader">Problems</span><span role="columnheader">Most urgent problem</span><span role="columnheader">Avonbrook spends</span></div>
-      ${d.suppliers.map(s => `<button class="sp-crow lv-${s.level}" role="row" onclick="${spGo(s)}">
+      ${d.suppliers.map(s => `<a class="sp-crow lv-${s.level}" role="row" href="#suppliers/${spSlug(s)}">
         <span role="cell" class="sp-cname"><b>${esc(s.name)}</b>${s.approved ? "" : `<em>Not approved</em>`}</span>
         <span role="cell" class="sp-ccount"><b>${s.issues.length}</b>${spBar(s)}</span>
         <span role="cell" class="sp-ctop">${top(s)}</span>
-        <span role="cell" class="sp-cspend">${s.spend_cad ? `${cad(s.spend_cad, true)}<small> a year</small>` : "—"}</span></button>`).join("")}
+        <span role="cell" class="sp-cspend">${s.spend_cad ? `${cad(s.spend_cad, true)}<small> a year</small>` : "—"}</span>
+        <span class="sp-go" aria-hidden="true">›</span></a>`).join("")}
     </div>
-    <div class="sp-legend" aria-hidden="true"><span><i class="lv-bad"></i>Urgent or important</span><span><i class="lv-warn"></i>Soon</span><span><i class="lv-none"></i>Routine</span></div>
+    <div class="sp-legend" aria-hidden="true"><span><i class="lv-bad"></i>Urgent or important</span><span><i class="lv-warn"></i>Soon</span><span><i class="lv-none"></i>Routine</span></div>`;
+}
 
-    ${d.suppliers.map(spCard).join("")}`;
+function spPage(d, s) {
+  const i = d.suppliers.indexOf(s), prev = d.suppliers[i - 1], next = d.suppliers[i + 1];
+  const mats = [...new Set(s.materials.map(m => m.name))], urgent = spUrgent(s);
+  return `<a class="sp-back" href="#suppliers">‹ All suppliers</a>
+    <header class="sp-head sp-pagehead">
+      <div><h1>${esc(s.name)}</h1>${s.full_name !== s.name ? `<div class="sp-full">${esc(s.full_name)}</div>` : ""}</div>
+      ${st(s.approved ? "approved" : "rejected", s.approved ? "On the approved list" : "Not approved")}
+    </header>
+    <p class="lede">Sells Avonbrook ${mats.map(esc).join(", ")}${s.parts.length ? `, used in ${s.parts.map(esc).join(", ")}` : ""}.</p>
+    <div class="cc-kpis sp-kpis sp-kpis3">
+      <div class="cc-kpi ${s.issues.length ? "warn" : ""}"><span class="cc-kpi-k">Problems to fix</span><span class="cc-kpi-v">${s.issues.length}</span><span class="cc-kpi-s">listed below, each with its fix</span></div>
+      <div class="cc-kpi ${urgent ? "bad" : ""}"><span class="cc-kpi-k">Urgent or important</span><span class="cc-kpi-v">${urgent}</span><span class="cc-kpi-s">${urgent ? "fix these first" : "nothing pressing"}</span></div>
+      <div class="cc-kpi"><span class="cc-kpi-k">Avonbrook spends</span><span class="cc-kpi-v">${s.spend_cad ? cad(s.spend_cad, true) : "—"}</span><span class="cc-kpi-s">a year with them, from the parts lists</span></div>
+    </div>
+    <section class="sp-card lv-${s.level}" aria-label="Problems and fixes">
+      ${s.issues.length ? `<div class="sp-issues"><div class="sp-row sp-th" aria-hidden="true"><span>How urgent</span><span>What's wrong</span><span>How to fix</span><span>Proof</span></div>
+        ${s.issues.map(spIssue).join("")}</div>` : `<p class="sp-ok">No problems found.</p>`}
+    </section>
+    <nav class="sp-pager" aria-label="Other suppliers">
+      ${prev ? `<a href="#suppliers/${spSlug(prev)}"><small>Previous supplier</small>‹ ${esc(prev.name)}</a>` : "<span></span>"}
+      ${next ? `<a class="nx" href="#suppliers/${spSlug(next)}"><small>Next supplier</small>${esc(next.name)} ›</a>` : "<span></span>"}
+    </nav>`;
+}
+
+V.suppliers = async sub => {
+  const d = await spData(true);
+  spNav();
+  if (!sub) return spOverview(d);
+  const s = d.suppliers.find(x => spSlug(x) === sub);
+  return s ? spPage(d, s)
+    : `<a class="sp-back" href="#suppliers">‹ All suppliers</a><div class="invite"><div><h3>No supplier called "${esc(sub)}"</h3><p>Pick one from the list.</p></div></div>`;
 };
